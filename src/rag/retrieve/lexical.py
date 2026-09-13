@@ -1,19 +1,17 @@
 from __future__ import annotations
 
-from typing import Any
-
-from rag.models import document
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from rag.models.chunk import Chunk
 from rag.models.document import Document
-from rag.types import ChunkHit
+from rag.retrieve.acl import visible_clause
+from rag.types import ChunkHit, RetrieveRequest
 
 class LexicalSearcher:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def search(self, query: str, *, top_k: int = 50) -> list[ChunkHit]:
+    async def search(self, query: str, *, user_id: str, top_k: int = 50) -> list[ChunkHit]:
         if top_k <= 0:
             return []
         if not query.strip():
@@ -32,6 +30,7 @@ class LexicalSearcher:
             )
             .join(Document, Document.id == Chunk.document_id)
             .where(Document.status == 'ready')
+            .where(visible_clause(user_id))
             .where(Chunk.tsv.op("@@")(tsquery))
             .order_by(rank.desc())
             .limit(top_k)

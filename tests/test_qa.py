@@ -2,7 +2,7 @@ from types import SimpleNamespace
 import pytest
 from rag.generate.answer import  AnswerGenerator
 from rag.qa import ask
-from rag.types import ChunkHit
+from rag.types import ChunkHit, RetrieveRequest
 
 
 class FakeCompletions:
@@ -40,14 +40,16 @@ async def test_generate_sends_grounded_prompt():
 @pytest.mark.asyncio
 async def test_ask_uses_serach_hits():
     class FakeRetriever:
-        async def retrieve(self, query: str, *, top_k: int) -> list[ChunkHit]:
-            assert query == "病假要什么"
-            assert top_k == 8
+        async def retrieve(self, req:RetrieveRequest ) -> list[ChunkHit]:
+            assert req.query == "病假要什么"
+            assert req.top_k == 8
+            assert req.user_id == "kele"
             return [ChunkHit("1", "d", "医院证明", "a.md", None, 0.9)]
 
     fake = FakeCompletions()
     answer = await ask(
         "病假要什么",
+        user_id="kele",
         retriever=FakeRetriever(),
         generator=AnswerGenerator(client=_client(fake)),
     )

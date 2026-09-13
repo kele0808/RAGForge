@@ -4,9 +4,10 @@ from dataclasses import replace
 from rag.retrieve.fusion import rrf_fuse
 from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.vector import VectorSearcher
-from rag.types import ChunkHit
+from rag.types import ChunkHit, RetrieveRequest
 
-class HybridRetriever:
+
+class RetrieveService:
     def __init__(
             self,
             lexical: LexicalSearcher,
@@ -19,14 +20,15 @@ class HybridRetriever:
 
     async def retrieve(
             self,
-            query: str,
+            req: RetrieveRequest,
             *,
-            top_k: int = 8,
             recall_k: int = 50,
     ) -> list[ChunkHit]:
+        if not req.user_id.strip():
+            raise ValueError("user_id is required")
         lex_hits, vec_hits = await asyncio.gather(
-            self.lexical.search(query, top_k=recall_k),
-            self.vector.search(query, top_k=recall_k),
+            self.lexical.search(req.query, user_id=req.user_id, top_k=recall_k),
+            self.vector.search(req.query, user_id=req.user_id,top_k=recall_k),
         )
 
         by_id: dict[str, ChunkHit] = {h.chunk_id: h for h in lex_hits}
@@ -38,6 +40,6 @@ class HybridRetriever:
                 [h.chunk_id for h in vec_hits],
             ],
             k=self.rrf_k,
-            top_k=top_k,
+            top_k=req.top_k,
         )
         return [replace(by_id[cid], score=score) for cid, score in fused]

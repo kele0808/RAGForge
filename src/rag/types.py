@@ -9,3 +9,9 @@ class ChunkHit:
     source: str
     page: int | None
     score: float # 余弦相似度，越大越近
+
+@dataclass(frozen=True)
+class RetrieveRequest:
+    user_id: str
+    query: str
+    top_k: int = 8

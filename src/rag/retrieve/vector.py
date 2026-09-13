@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rag.ingest.embedder import Embedder
 from rag.models.chunk import Chunk
 from rag.models.document import Document
+from rag.retrieve.acl import visible_clause
 from rag.types import ChunkHit
 
 class VectorSearcher:
@@ -12,7 +13,7 @@ class VectorSearcher:
         self.session = session
         self.embedder = embedder
 
-    async def search(self, query: str, *, top_k: int) -> list[ChunkHit]:
+    async def search(self, query: str, *, user_id: str, top_k: int) -> list[ChunkHit]:
         if top_k <= 0:
             return []
         if not query.strip():
@@ -31,6 +32,7 @@ class VectorSearcher:
             )
             .join(Document, Document.id == Chunk.document_id)
             .where(Document.status == "ready")
+            .where(visible_clause(user_id))
             .order_by(distance)
             .limit(top_k)
         )

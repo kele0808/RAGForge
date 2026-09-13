@@ -17,7 +17,7 @@ async def test_lexical_hits_exact_token_first(db_session):
             NewChunk(content="请假需要提前一天", chunk_index=1, embedding=_vec()),
         ]
     )
-    hits = await LexicalSearcher(db_session).search("ADX-156", top_k=8)
+    hits = await LexicalSearcher(db_session).search("ADX-156", user_id="kele", top_k=8)
     assert hits
     assert "ADX-156" in hits[0].content
 
@@ -29,7 +29,7 @@ async def test_lexical_no_match_returns_empty(db_session):
         owner_id="kele",
         chunks=[NewChunk(content="请假需要提前一天", chunk_index=0, embedding=_vec()),]
     )
-    hits = await LexicalSearcher(db_session).search("ADX-156", top_k=8)
+    hits = await LexicalSearcher(db_session).search("ADX-156", user_id="kele", top_k=8)
     assert hits == []
 
 @pytest.mark.asyncio
@@ -41,7 +41,7 @@ async def test_lexical_blank_returns_empty(db_session):
         chunks=[]
     )
     with pytest.raises(ValueError, match="empty"):
-        await LexicalSearcher(db_session).search("   ", top_k=8)
+        await LexicalSearcher(db_session).search("   ",user_id="kele", top_k=8)
 
 
 
