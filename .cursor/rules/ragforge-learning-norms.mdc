@@ -1,0 +1,154 @@
+---
+description: RAGForge 学习范式 — 每一步都对照 RAGFlow 实现，批判性借鉴而非照抄
+alwaysApply: true
+---
+
+# RAGForge Learning Norms
+
+RAGForge 是一个学习性质的重实现项目。写任何一步的方案和代码，都同时用下面三把尺子（不单 Step 6，也不单权限）。
+
+## 三把尺子（全项目）
+
+1. **最终形态**是企业级 RAG。实施只做当前能跑通、能测绿的一小片，做完再加下一片。不要提前铺企业全家桶。
+2. **对照现成项目**，首要参考 [infiniflow/ragflow](https://github.com/infiniflow/ragflow)。好的采纳并说理由；不好的或和我们栈/方案冲突的，按我们的方案做并说理由。禁止当模板照抄（命名、目录、上帝文件、命令式迁移）。
+3. **升级只改一处**：接口和信任边界按下一片能接上来留。当前切片没点名的能力不要做。
+
+例子（说明节奏，不是本步作业）：
+
+- 可见性：现在 `visible_clause` 里写 `owner_id`；以后换授权表只改这一处。RAGFlow 在 query 里带权限 → 采纳；先把 kb_id 拉到应用再搜 → 我们用 SQL 谓词。
+- 全文：现在 `simple`；以后换分词，`search` 签名不要改。
+- 生成 / API：现在测试注入 `user_id`；以后认证接入，retrieve/ask 尽量不动。
+- 解析：现在 Markdown；以后 PDF 走同一条 `ingest` 管线。
+
+RAGFlow 栈是 Peewee + MySQL + ES + MinIO + Redis + React；我们是 SQLAlchemy + Postgres/pgvector。差别来自栈的，注明即可，不必分胜负。
+
+## 信任边界（现在就要遵守）
+
+功能分期，但下面几条现在就生效，不是「以后再补」：
+
+- 权限是查询时谓词，失败关闭。禁止先搜再滤；禁止默认 `admin` / 空 `user_id` 放行。
+- 可见性只出现在一个函数里（如 `visible_clause`）。资源在 Document，Chunk 只继承。
+- 生产里身份来自认证；本期可以注入 `user_id`，spec 写明那不是生产认证。
+- 不要在应用层先查出一万个 `doc_id` 再 `IN (...)`。
+
+## 每次要写代码前的必做流程
+
+在开始 ③ DO 环节前，先做**对照分析**：
+
+1. **找到 RAGFlow 对应位置**（常见映射）：
+   - 我们的 `src/rag/models/*` → RAGFlow 的 `api/db/db_models.py`
+   - 我们的 `src/rag/store/repository.py` → RAGFlow 的 `api/db/services/*_service.py`
+   - 我们的 `alembic/versions/*` → RAGFlow 的 `api/db/db_models.py::migrate_db()`
+   - 我们的 `src/rag/ingest/chunker.py` → RAGFlow 的 `rag/nlp/*` 和 `deepdoc/parser/*`
+   - 我们的 `src/rag/retrieve/*` → RAGFlow 的 `rag/nlp/search.py`
+   - 我们的 `src/rag/graph/rag_graph.py` → RAGFlow 的 `agent/*` 和 `graphrag/*`
+2. **总结** RAGFlow 那边怎么做的（1–3 句，说清做法 + 他们的历史/栈原因）。
+3. **对比**我们 spec 的做法，明确表态：
+   - RAGFlow 做得更好 → **采纳**并说理由。
+   - 我们做得更好或有意更简单/更规范 → **保持我们的**并说理由。
+   - 差别源自栈本身（Peewee vs SQLAlchemy 等），无优劣 → 只注明。
+4. **禁止**照抄 RAGFlow 的代码风格、命名、目录组织。他们有 4+ 年历史补丁，我们是干净重来的学习实现。
+
+## 已识别的 RAGFlow 反面案例（发现即拒绝）
+
+- 上帝文件：`api/db/db_models.py` 2500+ 行、`task_executor.py` 类似 → 我们保持模块聚焦，单文件一般不超过 300 行。
+- 命令式全量迁移：`migrate_db()` 里几百行 `alter_db_add_column` → 我们用版本化 Alembic 文件。
+- 启动时 `create_tables()` 兜底 → 我们只走迁移。
+- 静默 `try/except: pass` 吞异常 → 我们要么处理要么让它挂。
+- 模块 import 时初始化全局连接池/单例 → 我们用显式的依赖注入。
+- 中文 tsvector 直接用 `simple` 分词又假装能用 → 我们 spec 里明确承认是弱项、留到未来。
+
+## 与用户互动时的契约
+
+准备让用户写代码前，按顺序做：
+
+1. **一段话**说 RAGFlow 在这个位置怎么做的（含反面案例点名，如有）。
+2. **一段话**说我们要做的、为什么与他们不同；点明**本步切片**和**以后升级点**（适用于任何一步，不单 ACL）。
+3. **让用户先预测**："如果你独立决定，你会选哪种？为什么？" —— 再揭我们的选择。
+4. 用户答完再进 DO 环节。
+
+## 强制 CR 环节（Code Review）—— 分两阶段
+
+CR **不是**只看缩进和 import。它是一次**完整的对齐检查**：这段代码在**正确性、契约、设计、可测性、可读性、演化性**六个维度上是否达标。**不能靠"测试绿了就 OK"** —— 测试覆盖有盲区。
+
+### 阶段 A：Self-CR（生成代码给用户之前）
+
+**每次要让用户敲一段新代码之前**，我必须先把打算给出的代码**在心里跑一遍 CR 清单**：
+
+- 逻辑对不对？（不是"能跑"，是"行为符合意图")
+- 类型注解精确吗？（`AsyncIterable` vs `AsyncIterator`、泛型参数是否补全、`Mapped[T]` 用没用对）
+- 继承关系对吗？（`class NewChunk(Chunk)` 这类把 DTO 继承 ORM 的错误）
+- 函数参数是否正确？keyword-only 还是 positional？必填还是可选？默认值合理吗？
+- 分支覆盖完整吗？`if` 的 else 分支里被引用的变量在所有路径上都会被赋值吗？（例如 env.py 里 `sync_url` 只在 if 分支赋值 → 潜在 NameError）
+- 资源清理有 try/finally 保护吗？yield-based fixture / context manager 里？
+- 边界情况处理了吗？空列表、None、超长输入？
+- 命名清晰吗？函数名说清"做什么"？变量名说清"是什么"？测试名说清"验证什么"？
+- 有没有沉默失败点？`nullable=True` 是有意的还是我抄漏了？
+
+**发现问题就直接给出正确版本**，不要"先给个大概让用户敲了再优化"。**bug-free 是基线要求，不是奖励**。
+
+如果代码是从 spec / RAGFlow 参考过来的，也要 self-CR —— 别的地方对，不代表挪到这里对。
+
+### 阶段 B：Post-CR（用户写完之后）
+
+用户按引导写完任何一段代码后，**在跑测试或提交之前**，做一次代码 review。**即使 self-CR 已经做过**，用户在敲的过程中可能有：
+- 缩进错位（如 `for` 循环 body 无意扩到了 `return`）
+- IDE 自动 import 幽灵（`from operator import truediv` / `from turtledemo.clock import wochentag`）
+- 字面量抄错（`postgres:postgres` 抄成不匹配容器 env 的用户名）
+- 漏抄测试函数（我给 3 个只补 1 个）
+
+### 共用检查清单（阶段 A 和 B 都要过）
+
+**A. 正确性**
+1. **逻辑与意图**：代码行为 == 注释/docstring 里说的吗？例："校验所有 chunk" —— 校验循环真的扫全部还是 return 早了？
+2. **缩进与作用域**：循环 / try / with 的 body 边界对吗？return / raise / commit 在预期的层级吗？
+3. **分支完整**：所有 `if` 分支后被引用的变量在所有路径上都被赋值吗？没有潜在 `NameError` / `UnboundLocalError`？
+4. **异常/资源**：yield fixture、context manager、锁、连接 —— 都用 try/finally 保护清理了吗？
+
+**B. 契约**
+5. **继承与类型**：DTO（`NewChunk`）绝不继承 ORM Entity；ORM Entity 用 `Mapped[T]`；类型注解用最精确的类型（`AsyncIterator` 不是 `AsyncIterable`，泛型参数不能省）
+6. **参数签名**：keyword-only 明确用 `*`；必填 vs 可选合理；默认值不是可变对象（`def f(x=[])` 反例）
+7. **契约边界**：Repository 只碰自己的 DB，不调外部服务；DTO 和 Entity 不混用；层不反向依赖
+
+**C. 命名 & 一致性**
+8. **命名清晰**：函数名 = 意图（`create_document` 不是 `insert`），测试名 = 验证的不变量（不是 `unknow_id` 这种拼写错）
+9. **大小写一致**：Python 属性是 case-sensitive；env var 是 case-insensitive —— 别混（`settings.EMBEDDING_DIM` 是 AttributeError，`settings.embedding_dim` 才对）
+10. **单一真理源**：同一常量/URL 在多处硬编码？至少要用测试断言绑定它们相等
+
+**D. 事务 & 状态**
+11. **事务边界**：`session.add` / `flush` / `commit` 的顺序对吗？循环里有意外 commit 吗（partial write 前兆）？
+12. **沉默失败点**：`nullable=True` 是有意的吗？`except: pass` 吞掉异常吗？
+
+**E. 测试**
+13. **覆盖 vs 盲区**：测试覆盖了主路径吗？校验必须扫完全部输入、多条同时错、空输入、边界数值这类考虑到了吗？如缺失，**主动写出具体测试函数模板**并说明它守什么不变量
+14. **测试独立**：fixture 清理保证测试间不互相污染吗？（TRUNCATE / rollback / delete）
+
+**F. IDE & 卫生**
+15. **未用 import + 幽灵 import**：`unused-imports` 类 —— PyCharm 自动生成的 `from operator import truediv` / `from time import timezone` / `from turtledemo.*` 必须删
+16. **空 docstring stub**：`:param self: :return:` 空占位符要删或填
+
+**G. 演化性**
+17. **对照 spec 和上下文**：偏离 spec 是有意的还是抄漏的？如有意，明确说明
+18. **未来改动的痛点**：这段代码在下一步（Step N+1）会不会变得难改？
+
+### CR 输出格式（两阶段都用）
+
+- **无问题** → "CR 通过：<观察到的良好实践>"
+- **有问题** → 按严重度分级：
+  - **🔴 P0**：正确性 bug（一定挂或行为错）
+  - **🟠 P1**：真风险（潜在 bug / 契约违反 / 资源泄漏 / 契约测试缺失）
+  - **🟡 P2**：清洁度（命名、注解精度、死代码、docstring）
+  每条给出：**位置 + 问题 + 修复代码**
+
+### 给用户看的代码：写在聊天消息里
+
+Cursor 会把 Shell 输出折叠成 `N lines hidden · ctrl+o`，`bat`/`delta` 的 ANSI 还会变成乱码。
+
+- ✅ **必须**把完整代码放在聊天消息的 markdown 代码块里（` ```python ` / ` ```diff `）
+- ✅ 已有文件：先列 diff summary，再给完整新文件或 unified diff
+- ❌ **不要**用终端 `cat` / `bat` / `delta` 当给用户看的代码呈现
+- 例外：一句话的小改用 inline code
+
+### 用户可以关
+
+用户可以说 `跳过 CR` 或 `跳过 self-CR`。默认永远做。**Self-CR 是我对自己代码质量的承诺，不能因为省时间偷懒**。
