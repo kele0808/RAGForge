@@ -8,7 +8,7 @@ async def ask(
         question: str,
         *,
         user_id: str,
-        retriever: HybridRetriever,
+        retriever: RetrieveService,
         generator: AnswerGenerator,
 ) -> str:
     hits = await retriever.retrieve(

@@ -44,8 +44,9 @@ async def test_user_a_sees_own_token(db_session):
 
 @pytest.mark.asyncio
 async def test_user_cannot_see_user_b_even_if_lexical_matches(db_session):
+    await _two_users(db_session)
     hits = await LexicalSearcher(db_session).search(
-        "bate-secret-token",
+        "beta-secret-token",
         user_id="user-1",
     )
     assert hits == []
