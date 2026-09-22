@@ -205,8 +205,9 @@ ingest → embedder(text-embedding-3-small) → store
 - [ ] Step 7 Cross-encoder rerank
 - [ ] Step 8 结构化引用
 - [ ] Step 9 改写 + LangGraph
-- [ ] Step 10 FastAPI
+- [ ] Step 10 FastAPI（含 `DELETE` 软删、`/health` `/ready`）
 - [ ] Step 11 PDF / DOCX 解析
+- [ ] Step 12 小型自评测（Recall@k / MRR@k）
 
 ### 第一期之后仍缺（企业落地常见，spec 故意没做）
 

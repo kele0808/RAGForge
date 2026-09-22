@@ -11,9 +11,10 @@
 ## 完成标准
 
 - [ ] 扩展 `vector` 已启用
-- [ ] 表 `documents`、`chunks` 存在
+- [ ] 表 `documents`、`chunks` 存在，且**含未来演进用的 nullable 列**（见下表；本步不读不写它们）
 - [ ] `chunks.embedding` 类型为 `vector(1536)`
 - [ ] 删除 document 时 chunk 级联删除
+- [ ] `documents.updated_at` 通过 `onupdate=now()` 自动更新（测试可验证）
 - [ ] 测试能插入 1 个 document + 2 个 chunk 再按 `document_id` 读出
 - [ ] 没有任何检索/LLM 调用
 
@@ -44,28 +45,39 @@
 
 ### documents
 
-| 列 | 类型 | 约束 |
-|---|---|---|
-| id | UUID | PK，应用生成 |
-| source | TEXT | 文件路径或原始文件名，NOT NULL |
-| status | TEXT | `pending` / `ready` / `failed`，默认 `pending` |
-| owner_id | TEXT | 文档所有者，NOT NULL。第 6 步 ACL 用 |
-| created_at | TIMESTAMPTZ | 默认 `now()` |
+| 列 | 类型 | 约束 | 何时用 |
+|---|---|---|---|
+| id | UUID | PK，应用生成 | 本步 |
+| source | TEXT | 文件路径或原始文件名，NOT NULL | 本步 |
+| status | TEXT | `pending` / `ready` / `failed`，默认 `pending` | 本步 |
+| owner_id | TEXT | 文档所有者，NOT NULL。第 6 步 ACL 用 | Step 6 |
+| tenant_id | TEXT | NULL；未来 SaaS 多租户 | 以后 |
+| kb_id | TEXT | NULL；一用户可多知识库 | 以后 |
+| content_hash | TEXT | NULL；未来去重、检测重跑 | 以后 |
+| created_at | TIMESTAMPTZ | 默认 `now()` | 本步 |
+| updated_at | TIMESTAMPTZ | 默认 `now()`，`onupdate=now()`；审计基本盘 | 本步就建 |
+| deleted_at | TIMESTAMPTZ | NULL；软删（`visible_clause` 里挡） | Step 6 起用 |
 
-第 2 步只要 `owner_id`（上传者）。第 6 步用它做「只有所有者能搜到」，但过滤必须经过 `visible_clause`，不要散落在每条 searcher 里。授权表 / 分享留给以后另一步。
+第 2 步只要 `owner_id`（上传者）作为**当前**过滤字段。第 6 步用它做「只有所有者能搜到」，但过滤必须经过 `visible_clause`，不要散落在每条 searcher 里。授权表 / 分享留给以后另一步。
+
+> **为什么现在就加这些 nullable 列**：RAGFlow `api/db/db_models.py` 2500+ 行有很大一块是 `alter_db_add_column` 补丁，因为一开始没预留列——生产加列很痛（大表 online DDL、灰度、回滚）。我们的原则是 norms 里的「表和接口按能演进预留」：**加 nullable 列 = 保留接口，不是提前实现**。本步 repository 一列都不用读，`visible_clause` 一个都不 join。未来加 tenant / 分享 / 软删，只在 `visible_clause` 一处修改 SQL，schema 不动。
+>
+> **为什么 `tenant_id` / `kb_id` 全填 NULL 不 default `"default"`**：`"default"` 会造成「default 里混着谁的数据」这种未来清洗噩梦。NULL 明确表达"未启用多租户/多 KB"；未来 SaaS 化只做一次 backfill 即可。
 
 ### chunks
 
-| 列 | 类型 | 约束 |
-|---|---|---|
-| id | UUID | PK |
-| document_id | UUID | FK → documents.id ON DELETE CASCADE |
-| content | TEXT | NOT NULL |
-| chunk_index | INT | 文档内顺序，从 0 开始 |
-| page | INT | 可空，Markdown 为 NULL |
-| tsv | TSVECTOR | 可空，第 5 步再填 |
-| embedding | VECTOR(1536) | NOT NULL |
-| created_at | TIMESTAMPTZ | 默认 `now()` |
+| 列 | 类型 | 约束 | 何时用 |
+|---|---|---|---|
+| id | UUID | PK | 本步 |
+| document_id | UUID | FK → documents.id ON DELETE CASCADE | 本步 |
+| content | TEXT | NOT NULL | 本步 |
+| chunk_index | INT | 文档内顺序，从 0 开始 | 本步 |
+| page | INT | 可空，Markdown 为 NULL；Step 11 PDF 才可能填 | 本步建 |
+| tsv | TSVECTOR | 可空，第 5 步再填 | Step 5 |
+| embedding | VECTOR(1536) | NOT NULL | 本步 |
+| token_count | INT | NULL；Step 3 chunker 升级后写入；prompt token budget 用 | Step 3 |
+| extra_metadata | JSONB | 默认 `'{}'::jsonb`；挂 heading_path、chunk_type=text/table/code 等 | Step 3 |
+| created_at | TIMESTAMPTZ | 默认 `now()` | 本步 |
 
 索引（这一步就建）：
 
@@ -203,6 +215,17 @@ DATABASE_URL=postgresql+asyncpg://rag:rag@localhost:5432/ragforge_test pytest te
 - 用了 `float[]` 而不是 `vector`：后面 HNSW 和 `<=>` 都不能用。
 - 把 embedding 做成可空：第 3 步入库一半失败时会出现「能搜到没有向量的行」。这一步就 NOT NULL。
 - Document 和 Chunk 分两个 commit：进程在中间挂了会有孤儿。必须同一 `session.commit()`。
+- **`tenant_id` / `kb_id` 用 default `"default"`**：造成「default 里混着谁的数据」的清洗噩梦。用 NULL。
+- **未来加列时才建索引**：本步只对 `document_id`、`embedding` 建索引。`tenant_id`/`kb_id`/`owner_id` 现在没查询、加索引反而拖慢写入。等 Step 6 或 SaaS 化时**同一条迁移**里补索引。
+- **`extra_metadata` 用 NULL 而不是 `'{}'`**：让读取代码到处 `if metadata is None`。default `'{}'::jsonb` + Python 侧 `dict` 更简洁。
+
+## RAGFlow 对照
+
+RAGFlow `api/db/db_models.py` 用 Peewee ORM，是**上帝文件** 2500+ 行——大部分是历史 `migrate_db()` 里累加的 `alter_db_add_column`。他们没有版本化迁移，每次加字段直接判断有没有再加。
+
+- **不采纳**：命令式 `migrate_db()`——我们用 Alembic 版本文件，可回滚可追溯。
+- **采纳其教训**：一开始就该预留 nullable 列。RAGFlow 生产加列每次都要小心，我们现在多写 7 列 nullable 是零成本预防。
+- **栈差异**：他们 Peewee + MySQL；我们 SQLAlchemy 2 + PostgreSQL。JSONB / TSVECTOR / VECTOR 都是 PG 特色，MySQL 侧 RAGFlow 用 LONGTEXT 塞 JSON 字符串——没法建索引查询。我们 JSONB 未来可以 `WHERE extra_metadata->>'chunk_type' = 'table'`。
 
 ## Commit
 

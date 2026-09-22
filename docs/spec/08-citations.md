@@ -31,12 +31,13 @@
 ```python
 @dataclass(frozen=True)
 class Citation:
-    n: int                 # 1-based
+    n: int                                     # 1-based
     chunk_id: str
     document_id: str
     source: str
     page: int | None
-    quote: str             # chunk.content 全文或截断到 200 字
+    quote: str                                 # chunk.content 全文或截断到 200 字
+    char_range: tuple[int, int] | None = None  # 本步一律 None；未来接 span-level 高亮
 
 @dataclass(frozen=True)
 class Answer:
@@ -49,6 +50,10 @@ def parse_citation_numbers(text: str) -> list[int]:
 def bind_citations(text: str, chunks: list[ChunkHit]) -> list[Citation]:
     """Keep n that satisfy 1 <= n <= len(chunks)."""
 ```
+
+> **`char_range` 为什么本步就留字段**：企业级 RAG（Perplexity / Poe）已经做**字符 offset 级** citation——前端能在原文里精确高亮那一句。本步实现只做「文档级」（`quote` 是 chunk 前 200 字），但**字段现在就在 dataclass 里**，未来接入时不用改 `Citation` 结构 / API schema / 前端契约。零成本预留。
+>
+> 未来实现路径（不在本步）：Step 11 PDF parser 得到每段文字的 `char_range` → 存 `chunks.extra_metadata['content_offset']` → 生成 `Citation` 时 lookup。
 
 `AnswerGenerator.generate` 改为返回 `Answer`。
 

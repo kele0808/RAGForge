@@ -8,11 +8,11 @@
 
 **Architecture:** LlamaIndex 只负责解析/切块/写入。PostgreSQL 是唯一索引（正文 + tsvector + pgvector + ACL）。Retrieval Service 先 ACL，再全文+向量召回，RRF 融合后 rerank，只返回 chunk。LangGraph 只编排「改写 → 检索 → 生成」。
 
-**Tech Stack:** Python 3.12+ · FastAPI · SQLAlchemy 2 / asyncpg · Alembic · pgvector · OpenAI `text-embedding-3-small` · LlamaIndex · LangGraph · pytest
+**Tech Stack:** Python 3.13 · FastAPI · SQLAlchemy 2 / asyncpg · Alembic · pgvector · OpenAI `text-embedding-3-small` · LlamaIndex · LangGraph · pytest
 
 ## Global Constraints
 
-- 语言：Python 3.12+，包路径固定为 `src/rag/`
+- 语言：Python 3.13（`requires-python = ">=3.13,<3.14"`），包路径固定为 `src/rag/`
 - Embedding：只允许 `text-embedding-3-small`，维度固定 `1536`；一个库一个模型，换模型必须改列类型并全量重 embed
 - 存储：PostgreSQL 是唯一索引；文档、chunk、向量、ACL 同一事务
 - 检索：先可见性谓词，再召回；过滤在 SQL 里，失败关闭；检索接口不调用 LLM
@@ -48,8 +48,9 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 7 | [07-rerank.md](./07-rerank.md) | 候选 50 条压成 Top 8，精排分数可测 |
 | 8 | [08-citations.md](./08-citations.md) | 答案里带 `[1]` 并能对上 chunk_id |
 | 9 | [09-graph.md](./09-graph.md) | 多轮指代改写后走同一条检索-生成图 |
-| 10 | [10-api.md](./10-api.md) | HTTP 可入库、可检索、可问答 |
+| 10 | [10-api.md](./10-api.md) | HTTP 可入库、可检索、可问答；`DELETE` 软删；`/health` `/ready` |
 | 11 | [11-parsers.md](./11-parsers.md) | PDF/DOCX 也能进同一套管线 |
+| 12 | [12-eval.md](./12-eval.md) | Recall@k / MRR@k 可复现评测；调参有数据 |
 
 ## 依赖方向
 

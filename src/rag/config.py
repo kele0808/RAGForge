@@ -9,4 +9,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     chat_model: str = "gpt-4o-mini"
 
+    ##### RERANKER #######
+    rerank_model: str = "BAAI/bge-reranker-base"
+    rerank_candidates: int = 50
+
 settings = Settings()

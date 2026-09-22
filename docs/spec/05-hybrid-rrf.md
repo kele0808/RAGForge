@@ -13,8 +13,10 @@
 - [ ] 入库时自动填充 `chunks.tsv`
 - [ ] `LexicalSearcher.search(query, top_k)` 能靠精确词命中 chunk
 - [ ] `rrf_fuse(rank_lists, k=60)` 单测覆盖：只在一路出现、两路都出现、空列表
-- [ ] `HybridRetriever.retrieve` 先两路召回再 RRF，返回 `list[ChunkHit]`
-- [ ] `ask()` 改为走 HybridRetriever，而不是直接 VectorSearcher
+- [ ] 定义 `Searcher` Protocol（`search(query, *, user_id, top_k)`）；`LexicalSearcher` / `VectorSearcher` 都实现它
+- [ ] `RetrieveService(searchers: list[Searcher])` 接受 N 路 searcher；`retrieve(RetrieveRequest)` 并行召回后 RRF，返回 `list[ChunkHit]`
+- [ ] 本步 `Searcher.search` 签名含 `user_id` 但内部**暂不使用**（Step 6 才挂 `visible_clause`），且实现里应有 TODO 注释指向 Step 6
+- [ ] `ask()` 改为走 `RetrieveService`（参数名 `retriever` 不变，只换类型）
 - [ ] 有一个测试：query 为独特 token（如 `ADX-156`），纯向量可能很弱，RRF 后该 chunk 仍进 TopK（构造数据保证全文能中）
 
 ## Files
@@ -109,20 +111,35 @@ order: id2, id1, id4, id3
 ## Interfaces
 
 ```python
+from typing import Protocol
+
+class Searcher(Protocol):
+    """一路召回的通用契约。RRF 天然支持 N 路，抽象成 Protocol 后 Step 未来加 SPLADE / Cohere multi-vector / 3rd 后端都只是 append 一个 Searcher。"""
+
+    async def search(self, query: str, *, user_id: str, top_k: int) -> list[ChunkHit]: ...
+
+
 class LexicalSearcher:
-    async def search(self, query: str, *, top_k: int = 50) -> list[ChunkHit]: ...
+    async def search(self, query: str, *, user_id: str, top_k: int = 50) -> list[ChunkHit]: ...
 
-class HybridRetriever:
-    def __init__(self, lexical: LexicalSearcher, vector: VectorSearcher, rrf_k: int = 60): ...
 
-    async def retrieve(self, query: str, *, top_k: int = 8, recall_k: int = 50) -> list[ChunkHit]:
-        """
-        Run lexical and vector with recall_k each.
-        Fuse with RRF.
-        Rebuild ChunkHit list (content from either side; prefer vector hit's score field
-        replaced by rrf score).
-        """
+class RetrieveService:
+    """本步：多路召回 + RRF。Step 6 加 visible_clause / ACL 实现。Step 7 在末尾接 rerank。"""
+
+    def __init__(self, searchers: list[Searcher], rrf_k: int = 60) -> None:
+        if not searchers:
+            raise ValueError("at least one searcher required")
+        ...
+
+    async def retrieve(self, req: RetrieveRequest, *, recall_k: int = 50) -> list[ChunkHit]:
+        """并行调各 searcher（asyncio.gather），RRF 融合。"""
 ```
+
+> **两个「一次到位」的设计，避免 Step 6 又改**：
+> 1. **`RetrieveService(searchers=list[Searcher])`**，不是硬 `lexical`+`vector`。未来加 SPLADE / Cohere 只是 append 一个 searcher，`retrieve()` 一行不动。
+> 2. **`Searcher.search` 本步就带 `user_id` 参数**（本步实现里可以先不使用它，Step 6 起在 SQL 里挂 `visible_clause(user_id)`）。这样 Step 6 只改 `visible_clause` **一个函数**，不用改每条 searcher 的 signature。
+>
+> **RAGFlow 对照**：`rag/nlp/search.py` 的 `search()` 硬编码 ES + vector 两路，没抽象。我们做得比他们清晰。
 
 两路并行：`asyncio.gather(lexical.search(...), vector.search(...))`。
 
@@ -137,12 +154,13 @@ class HybridRetriever:
 ## 改 qa.py
 
 ```python
-async def ask(question, *, retriever: HybridRetriever, generator: AnswerGenerator) -> str:
-    hits = await retriever.retrieve(question, top_k=8)
+async def ask(question, *, retriever: RetrieveService, generator: AnswerGenerator) -> str:
+    # 本步 user_id 还没启用；测试注入固定值即可。Step 6 起变必填。
+    hits = await retriever.retrieve(RetrieveRequest(user_id="tmp", query=question, top_k=8))
     return await generator.generate(question, hits)
 ```
 
-删除对 `VectorSearcher.search` 的直接依赖（测试可以仍单测 VectorSearcher）。
+参数名 `retriever` 与 Step 4 一致；只是类型从 `VectorSearcher` 换成 `RetrieveService`，`retrieve()` 输入从 `str` 换成 `RetrieveRequest`。删除对 `VectorSearcher.search` 的直接依赖（测试可以仍单测 VectorSearcher）。
 
 ## 测试：精确 token
 

@@ -57,10 +57,12 @@ class AnswerGenerator:
     async def generate(self, question: str, chunks: list[ChunkHit]) -> str: ...
 
 # qa.py
-async def ask(question: str, *, searcher: VectorSearcher, generator: AnswerGenerator) -> str:
-    hits = await searcher.search(question, top_k=8)
+async def ask(question: str, *, retriever: VectorSearcher, generator: AnswerGenerator) -> str:
+    hits = await retriever.search(question, top_k=8)
     return await generator.generate(question, hits)
 ```
+
+> **参数名固化：** 一开始就叫 `retriever`，后面步骤只换**类型**（Step 5 换成 `HybridRetriever`→`RetrieveService`，Step 6 加 `user_id`，Step 8 改返回类型），**参数名不再改**。这是 norms 里「升级只改一处」的具体做法。
 
 `config.py` 本步可增加（有默认值）：
 

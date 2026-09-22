@@ -33,7 +33,7 @@
 [project]
 name = "ragforge"
 version = "0.1.0"
-requires-python = ">=3.12"
+requires-python = ">=3.13,<3.14"
 dependencies = [
   "pydantic-settings>=2.4",
   "pydantic>=2.8",

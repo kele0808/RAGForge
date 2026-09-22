@@ -22,10 +22,13 @@
 ## 完成标准
 
 - [ ] `RetrieveRequest.user_id` 为必填
-- [ ] lexical / vector / hybrid 都调用 `visible_clause`，不各自写死 `owner_id`
+- [ ] lexical / vector 都调用 `visible_clause`，不各自写死 `owner_id`
+- [ ] `visible_clause` 里**同时挡** `documents.deleted_at IS NULL`（Step 2 已加该列；未来 `DELETE /documents/:id` 是软删）
+- [ ] `visible_clause` 里同时挡 `documents.status = 'ready'`（原来散在各 searcher，本步收拢到 `visible_clause` 一处）
 - [ ] 用户 A 的 query 不能返回用户 B 的 chunk，即使向量更近
 - [ ] 没有 `user_id` 的旧 `search(query)` 对外接口删除或变成 private
 - [ ] 测试覆盖：两用户两篇文档，交叉查询为空或仅自己的
+- [ ] 测试覆盖：软删的文档（`deleted_at IS NOT NULL`）即使 owner 也搜不到
 
 ## Files
 
@@ -51,7 +54,13 @@ class RetrieveRequest:
 
 # acl.py
 def visible_clause(user_id: str):
-    """本步：Document.owner_id == user_id。以后只改这里。"""
+    """本步：owner_id == user_id AND status = 'ready' AND deleted_at IS NULL。
+    未来加多用户共享 / 授权表 / RLS，只改这里。"""
+    return and_(
+        Document.owner_id == user_id,
+        Document.status == "ready",
+        Document.deleted_at.is_(None),
+    )
 
 # service.py
 class RetrieveService:
@@ -61,19 +70,21 @@ class RetrieveService:
         ...
 ```
 
-本步把 `HybridRetriever.retrieve(query)` 改成 `RetrieveService.retrieve(RetrieveRequest)`。对外只保留这一个入口。Lexical/Vector 的 `search` 增加必填 `user_id: str`，内部调用 `visible_clause(user_id)`。
+本步把 `RetrieveService.retrieve(query)` 改成 `RetrieveService.retrieve(RetrieveRequest)`（类名 Step 5 已经定好，本步只加 `user_id`）。对外只保留这一个入口。Lexical/Vector 的 `search` 增加必填 `user_id: str`，内部调用 `visible_clause(user_id)`。
 
 ## SQL 约束（必须长这样）
 
 ```sql
 FROM chunks c
 JOIN documents d ON d.id = c.document_id
-WHERE d.status = 'ready'
-  AND d.owner_id = :user_id
-  AND ...
+WHERE  /* 全部来自 visible_clause(user_id)，散不出去 */
+      d.owner_id = :user_id
+  AND d.status = 'ready'
+  AND d.deleted_at IS NULL
+  AND ...  /* 其它筛选条件由 caller 加 */
 ```
 
-`owner_id` 条件必须来自 `visible_clause`，不要在 lexical / vector 里各写一份字面量。
+三个可见性条件全都来自 `visible_clause`，不要在 lexical / vector 里各写一份字面量。未来加 `document_acl` 授权表 / 分享，只改这个函数。
 
 禁止：
 
@@ -130,8 +141,52 @@ EOF
 )"
 ```
 
+## 以后：PG Row-Level Security（RLS）替代 `visible_clause`
+
+**本步**用应用层 `visible_clause` 已经把 ACL 收拢到一个函数。**长期**（多租户 SaaS / 有多人共享 / 有敏感数据合规要求时）建议升级为 PostgreSQL RLS：
+
+```sql
+ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chunks    ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY documents_owner ON documents
+  USING (
+    owner_id = current_setting('rag.user_id', true)
+    AND status = 'ready'
+    AND deleted_at IS NULL
+  );
+
+CREATE POLICY chunks_via_doc ON chunks
+  USING (EXISTS (
+    SELECT 1 FROM documents d
+    WHERE d.id = chunks.document_id
+      AND d.owner_id = current_setting('rag.user_id', true)
+      AND d.status = 'ready'
+      AND d.deleted_at IS NULL
+  ));
+```
+
+应用侧：每次开事务前 `SET LOCAL rag.user_id = :uid`，之后**任何 SELECT / UPDATE / DELETE 自动过滤**——**不可能绕过**。SQLAlchemy 侧：`session.execute(text("SET LOCAL rag.user_id = :uid"), {"uid": uid})` 在 dependency 里执行一次。
+
+**切换时机**：
+- 出现「文档要分享给别人」→ 需要授权表，RLS policy 变得复杂，此时上 RLS 与应用层 `visible_clause` 二选一
+- 出现「多租户」→ 同一张 `documents` 表跨租户，RLS 是最安全的兜底
+- 出现「合规审计（GDPR / SOC2）」→ RLS 提供 DB 层证据链，比应用层 code review 强
+
+**Tradeoff**：
+- **RLS 优点**：不可绕过；即使新 developer 忘了 `visible_clause` 也漏不出；PG DBA 直接连 DB 也受约束（如果 policy 挂了 role 上）
+- **RLS 缺点**：调试麻烦（bug 表现为"没有数据"，看 explain 才看得到 policy）；复杂 join 优化器有时不友好；跨用户查询（管理员看统计）要 `SET rls.bypass=on`
+
+**升级路径**：
+1. 加 RLS policy（DDL），保留 `visible_clause`（暂时冗余）
+2. 应用层加 `SET LOCAL rag.user_id`
+3. 灰度验证：`visible_clause` 之外 RLS 是否单独也能过滤对
+4. 移除 `visible_clause`（变 no-op 或删除）
+
+RAGFlow 走的是应用层过滤（Peewee 查询里手写 WHERE），没上 RLS——他们是 MySQL 生态，MySQL 到 8.0 才有 RLS 且体验差。**这是 Postgres 相比 MySQL 的一个真实优势**，我们的栈天然吃到。
+
 ## 下一步
 
 [07-rerank.md](./07-rerank.md)：对融合后的候选做 cross-encoder 精排。
 
-授权表 / 分享 / JWT 不插在 6 和 7 之间，等 11 步主线跑通或单独开一步再做。
+授权表 / 分享 / JWT / RLS 都不插在 6 和 7 之间，等 11 步主线跑通或单独开一步再做。
