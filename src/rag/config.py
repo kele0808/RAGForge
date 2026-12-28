@@ -1,4 +1,6 @@
+from pydantic import Field, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
 
 class Settings(BaseSettings):
     openai_api_key: str = ""
@@ -9,8 +11,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     chat_model: str = "gpt-4o-mini"
 
-    ##### RERANKER #######
     rerank_model: str = "BAAI/bge-reranker-base"
-    rerank_candidates: int = 50
+    rerank_candidates: PositiveInt = 50
+    rerank_timeout_seconds: float = Field(default=2.0, gt=0, allow_inf_nan=False)
+    rerank_max_concurrency: PositiveInt = 2
+
 
 settings = Settings()

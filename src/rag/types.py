@@ -1,5 +1,7 @@
-from  __future__ import annotations
+from __future__ import annotations
+
 from dataclasses import dataclass
+
 
 @dataclass(frozen=True)
 class ChunkHit:
@@ -8,7 +10,8 @@ class ChunkHit:
     content: str
     source: str
     page: int | None
-    score: float # 余弦相似度，越大越近
+    score: float  # 当前阶段的排序分数，仅同阶段可比较
+
 
 @dataclass(frozen=True)
 class RetrieveRequest:

@@ -38,9 +38,25 @@ PY
 | [入库](src/rag/ingest/pipeline.py) | 按标题切分 Markdown，生成向量，再将片段与文档所有者信息一起写入。 |
 | [全文检索](src/rag/retrieve/lexical.py) · [向量检索](src/rag/retrieve/vector.py) | 两路查询都只检索指定用户拥有且状态为 ready 的文档。调用方负责验证用户身份。 |
 | [融合](src/rag/retrieve/fusion.py) | 合并两路片段 ID，按融合得分返回候选片段。 |
+| [精排](src/rag/retrieve/rerank.py) | 默认对最多 50 条可见候选打分，取前 8 条。 |
 
-> [!IMPORTANT]
-> [检索服务](src/rag/retrieve/service.py)依赖的 `rag.retrieve.rerank` 模块尚未包含在仓库中，因此端到端问答和完整测试套件暂时无法运行。上面的融合示例可独立运行。HTTP API 和结构化引用仍在规划中。
+## 启用本地精排
+
+执行 `uv sync --extra dev --extra rerank`。每个进程创建一个精排器，在各请求的[检索服务](src/rag/retrieve/service.py)中复用它。
+
+```python
+from rag.config import settings
+from rag.retrieve.rerank import CrossEncoderReranker
+from rag.retrieve.service import RetrieveService
+
+ranker = CrossEncoderReranker(settings.rerank_model)
+# lexical 和 vector 由调用方用当前请求的数据库会话构造。
+retriever = RetrieveService(lexical, vector, reranker=ranker)
+```
+
+首次有至少两条候选时才加载模型。建议预先缓存可信权重，或用 `RERANK_MODEL` 指向本地模型目录。冷启动计入 `RERANK_TIMEOUT_SECONDS`（默认 2 秒）。每进程最多同时运行 `RERANK_MAX_CONCURRENCY` 个任务（默认 2 个）。满载、超时或模型报错时记录告警，返回 RRF 分数与顺序。超时只结束等待，运行中的线程会继续占位，永久卡住时可能需要重启进程。
+
+离线测试用 `uv run --extra dev pytest tests/retrieve/test_rerank.py tests/retrieve/test_service.py`。下载并验证真实模型用 `uv run --extra dev --extra rerank pytest tests/retrieve/test_rerank.py --runslow -k real`。参见[研究记录](docs/research/)。
 
 <details>
 <summary>配置本地 PostgreSQL 开发环境</summary>

@@ -10,12 +10,12 @@ RRF 只融合排名，不理解「问题和这段话是否真相关」。Cross-e
 
 ## 完成标准
 
-- [ ] `Reranker.rerank(query, hits) -> list[ChunkHit]` 按新分数降序
-- [ ] `RetrieveService`：ACL → 多路 recall_k → RRF 取 `rerank_candidates` → rerank → `top_k`
-- [ ] 单测用 fake reranker（按关键词是否出现打分），不强制 CI 下载大模型
-- [ ] 配置可切换：`RERANK_MODEL` 默认 `BAAI/bge-reranker-base`
-- [ ] 候选少于 2 条时 skip 模型，原样返回
-- [ ] **rerank 失败降级为返回 RRF 结果**（不 raise，log warning）；测试覆盖：注入一个 `raise RuntimeError` 的 Reranker，`retrieve` 仍返 `fused[:top_k]`
+- [x] `Reranker.rerank(query, hits) -> list[ChunkHit]` 按新分数降序
+- [x] `RetrieveService`：ACL → 多路 recall_k → RRF 取 `rerank_candidates` → rerank → `top_k`
+- [x] 单测用 fake reranker（按关键词是否出现打分），不强制 CI 下载大模型
+- [x] 配置可切换：`RERANK_MODEL` 默认 `BAAI/bge-reranker-base`
+- [x] 候选少于 2 条时 skip 模型，原样返回
+- [x] **rerank 失败降级为返回 RRF 结果**（不 raise，log warning）；测试覆盖：注入一个 `raise RuntimeError` 的 Reranker，`retrieve` 仍返 `fused[:top_k]`
 
 ## Files
 
@@ -90,8 +90,7 @@ assert "医院证明" in out[0].content
 第一次本地下载 `BAAI/bge-reranker-base` 可能较慢。CI 默认不跑真模型。用 pytest 自定义 flag `--runslow` 打开：
 
 ```bash
-uv sync --extra rerank
-pytest tests/retrieve/test_rerank.py --runslow -k real
+uv run --locked --extra dev --extra rerank pytest tests/retrieve/test_rerank.py --runslow -k real
 ```
 
 没有 GPU 用 CPU 即可，候选 50 条可接受。
@@ -171,3 +170,8 @@ EOF
 ## 下一步
 
 [08-citations.md](./08-citations.md)：答案必须能指回 chunk。
+
+## 本轮评审补充（优先于上方伪代码）
+
+- [x] `RERANK_TIMEOUT_SECONDS` 默认 2 秒，`RERANK_MAX_CONCURRENCY` 默认每进程 2 个任务，均须为正数。满载立即回退，主动超时后仍在运行的推理继续占位。调用方取消须向上传播。
+- 使用独立、有并发上限的工作线程执行推理。日志记录异常类型和回退原因，避免异常文本泄露问题或文档。共享同一 AsyncSession 的两路查询串行执行，独立会话可并发。

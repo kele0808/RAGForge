@@ -1,22 +1,76 @@
+"""ACL-scoped hybrid retrieval with bounded, best-effort reranking."""
+
 from __future__ import annotations
+
 import asyncio
+import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from threading import BoundedSemaphore, Lock
+from typing import Protocol
 
 from rag.config import settings
 from rag.retrieve.fusion import rrf_fuse
-from rag.retrieve.lexical import LexicalSearcher
-from rag.retrieve.vector import VectorSearcher
-from rag.types import ChunkHit, RetrieveRequest
 from rag.retrieve.rerank import Reranker
+from rag.types import ChunkHit, RetrieveRequest
+
+logger = logging.getLogger(__name__)
+
+
+class Searcher(Protocol):
+    async def search(
+        self, query: str, *, user_id: str, top_k: int
+    ) -> list[ChunkHit]: ...
+
+
+class _RerankPool:
+    """A process-wide limit shared by request-scoped retrieval services."""
+
+    def __init__(self, limit: int) -> None:
+        self._slots = BoundedSemaphore(limit)
+        self._executor = ThreadPoolExecutor(
+            max_workers=limit, thread_name_prefix="rerank"
+        )
+
+    async def run(
+        self, ranker: Reranker, query: str, hits: list[ChunkHit]
+    ) -> list[ChunkHit]:
+        if not self._slots.acquire(blocking=False):
+            logger.warning("Rerank capacity exhausted, falling back to RRF")
+            return hits
+        try:
+            job = self._executor.submit(ranker.rerank, query, hits.copy())
+        except BaseException:
+            self._slots.release()
+            raise
+
+        # Cancelling the asyncio waiter cannot stop a running native inference.
+        # Release only when the underlying job finishes or never starts.
+        job.add_done_callback(lambda _: self._slots.release())
+        return await asyncio.wait_for(
+            asyncio.wrap_future(job), settings.rerank_timeout_seconds
+        )
+
+
+_pool: _RerankPool | None = None
+_pool_lock = Lock()
+
+
+def _rerank_pool() -> _RerankPool:
+    global _pool
+    with _pool_lock:
+        if _pool is None:
+            _pool = _RerankPool(settings.rerank_max_concurrency)
+        return _pool
 
 
 class RetrieveService:
     def __init__(
-            self,
-            lexical: LexicalSearcher,
-            vector: VectorSearcher,
-            reranker: Reranker,
-            rrf_k: int = 60,
+        self,
+        lexical: Searcher,
+        vector: Searcher,
+        reranker: Reranker,
+        rrf_k: int = 60,
     ) -> None:
         self.lexical = lexical
         self.vector = vector
@@ -24,29 +78,50 @@ class RetrieveService:
         self.rrf_k = rrf_k
 
     async def retrieve(
-            self,
-            req: RetrieveRequest,
-            *,
-            recall_k: int = 50,
+        self, req: RetrieveRequest, *, recall_k: int = 50
     ) -> list[ChunkHit]:
         if not req.user_id.strip():
             raise ValueError("user_id is required")
-        lex_hits, vec_hits = await asyncio.gather(
-            self.lexical.search(req.query, user_id=req.user_id, top_k=recall_k),
-            self.vector.search(req.query, user_id=req.user_id,top_k=recall_k),
-        )
+        if req.top_k <= 0 or recall_k <= 0:
+            return []
 
-        by_id: dict[str, ChunkHit] = {h.chunk_id: h for h in lex_hits}
-        by_id.update({h.chunk_id: h for h in vec_hits})
+        async def search(searcher: Searcher) -> list[ChunkHit]:
+            return await searcher.search(req.query, user_id=req.user_id, top_k=recall_k)
 
+        # SQLAlchemy forbids concurrent tasks on the same AsyncSession.
+        session = getattr(self.lexical, "session", None)
+        if session is not None and session is getattr(self.vector, "session", None):
+            lex_hits = await search(self.lexical)
+            vec_hits = await search(self.vector)
+        else:
+            tasks = [
+                asyncio.create_task(search(s)) for s in (self.lexical, self.vector)
+            ]
+            try:
+                lex_hits, vec_hits = await asyncio.gather(*tasks)
+            except BaseException:
+                # Drain both before the caller closes request-scoped sessions.
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+                raise
+
+        by_id = {hit.chunk_id: hit for hit in lex_hits + vec_hits}
         fused_ids = rrf_fuse(
-            [
-                [h.chunk_id for h in lex_hits],
-                [h.chunk_id for h in vec_hits],
-            ],
+            [[hit.chunk_id for hit in hits] for hits in (lex_hits, vec_hits)],
             k=self.rrf_k,
-            top_k=settings.rerank_candidates,
+            top_k=min(recall_k, settings.rerank_candidates),
         )
         fused = [replace(by_id[cid], score=score) for cid, score in fused_ids]
-        reranked = await asyncio.to_thread(self.reranker.rerank, req.query, fused)
-        return reranked[: req.top_k]
+        if len(fused) < 2:
+            return fused
+
+        try:
+            ranked = await _rerank_pool().run(self.reranker, req.query, fused)
+        except Exception as exc:  # noqa: BLE001 - any optional backend may fail
+            # Backend messages can contain private query or passage text.
+            logger.warning(
+                "Rerank failed (%s), falling back to RRF", type(exc).__name__
+            )
+            ranked = fused
+        return ranked[: req.top_k]
