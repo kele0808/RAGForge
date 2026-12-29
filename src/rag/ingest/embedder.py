@@ -1,7 +1,15 @@
-from __future__ import annotations
+"""Batch embeddings with strict provider response validation."""
 
 from openai import AsyncOpenAI
+
 _BATCH_SIZE = 64
+_FLOAT32_MAX = 3.4028234663852886e38
+
+
+class InvalidEmbeddingError(ValueError):
+    """A provider batch cannot be safely matched to its input passages."""
+
+
 class Embedder:
     def __init__(self, client: AsyncOpenAI, model: str, dim: int) -> None:
         self.client = client
@@ -9,29 +17,37 @@ class Embedder:
         self.dim = dim
 
     async def embed_text(self, texts: list[str]) -> list[list[float]]:
-        """
-        按输入返回向量，空列表直接返回
-        :param texts:
-        :return:
-        """
-        if not texts:
-            return []
-        if any(not t.strip() for t in texts):
+        """Validate each batch before returning any vectors to the caller."""
+        if any(not text.strip() for text in texts):
             raise ValueError("empty text cannot be embedded")
-        vectors: list[list[float]] = []
+        vectors = []
         for start in range(0, len(texts), _BATCH_SIZE):
-            batch = texts[start:start + _BATCH_SIZE]
-            resp = await self.client.embeddings.create(
-                model=self.model,
-                input=batch,
+            batch = texts[start : start + _BATCH_SIZE]
+            response = await self.client.embeddings.create(
+                model=self.model, input=batch
             )
-            items = sorted(resp.data, key=lambda d : getattr(d, "index", 0))
+            items = getattr(response, "data", None)
+            if not isinstance(items, list) or len(items) != len(batch):
+                raise InvalidEmbeddingError("Unexpected embedding count")
+            indexed: dict[int, list[float]] = {}
             for item in items:
-                vec = list(item.embedding)
-                if len(vec) != self.dim:
-                    raise ValueError(f"embedding dimension mismatch: {len(vec)}")
-
-                vectors.append(vec)
+                index = getattr(item, "index", None)
+                if (
+                    type(index) is not int
+                    or not 0 <= index < len(batch)
+                    or index in indexed
+                ):
+                    raise InvalidEmbeddingError("Invalid embedding index")
+                vector = getattr(item, "embedding", None)
+                if not isinstance(vector, list) or len(vector) != self.dim:
+                    raise InvalidEmbeddingError("Embedding dimension mismatch")
+                # pgvector stores finite, single-precision components.
+                if any(
+                    type(x) not in (int, float)
+                    or not -_FLOAT32_MAX <= x <= _FLOAT32_MAX
+                    for x in vector
+                ):
+                    raise InvalidEmbeddingError("Invalid embedding component")
+                indexed[index] = vector
+            vectors.extend(indexed[i] for i in range(len(batch)))
         return vectors
-
-

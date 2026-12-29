@@ -112,6 +112,32 @@ answer = await run_rag(
 
 [多轮检索规格](docs/spec/09-graph.md) · [研究及验证方法](docs/research/conversational-retrieval.md)
 
+## 私有 HTTP 服务
+
+准备 PostgreSQL 和 pgvector，配置 DATABASE_URL、OPENAI_API_KEY 后运行以下命令。示例仅监听本机。部署前检查迁移 0004 的唯一索引对大表的锁影响。回退删除该列会丢失上传去重记录。
+
+```bash
+uv sync --locked --extra dev
+uv run --locked alembic upgrade head
+uv run --locked uvicorn rag.main:app --host 127.0.0.1 --port 9000 --no-proxy-headers --no-access-log
+```
+
+**默认拒绝所有业务请求。** 仅在能够限制直接访问者时，将 `TRUSTED_GATEWAYS` 设为受控网关地址的 JSON 数组，例如 `["10.20.0.7/32"]`。远端网关需要将监听地址调整为实际私网地址，配合防火墙和加密传输。允许回环地址会信任同机其他进程。网关必须验证身份，移除外部 Forwarded、X-Forwarded-For 和身份头，再写入唯一的 `X-Authenticated-User`。使用稳定的 1–128 位用户标识，仅允许 ASCII 字母、数字和 `._:@-`。不要把用户身份放入请求体。
+
+| 路径 | 调用方式 |
+| --- | --- |
+| POST /documents | multipart 仅一个 file，UTF-8 Markdown，必须提供 Idempotency-Key。返回 201、文档 ID、状态和片段数。 |
+| DELETE /documents/{id} | 所有者软删成功返回 204。不存在、已删或其他所有者均返回 404。 |
+| POST /retrieve | `{"query":"病假","top_k":8}` 返回 hits。 |
+| POST /chat | `{"question":"病假需要证明吗？","history":[]}` 返回有状态的引用答案。 |
+| GET /health 与 GET /ready | 免认证。前者验证进程，后者检查数据库连接。两者均不验证模型配置或权限。 |
+
+每次逻辑上传使用新的随机键，重试保留同一键、文件名和原始字节。处理中或已撤回返回 409，内容冲突返回 422。模型调用成功后数据库若未提交，重试仍可能再次计费。每个工作进程默认每位用户每分钟 60 次，HTTP 等待上限 45 秒，文件上限 256 KiB。网关负责全局配额、连接和并发限制。实际容量需要压测。
+
+网关鉴权后可访问 `/openapi.json`。错误响应含 code 和 request_id，关联 X-Request-ID。在日志配置中启用 rag.api.boundary 的 INFO 级别查看路由、状态和耗时。网关日志也应排除正文、身份头和查询参数。
+
+[服务契约](docs/spec/10-api.md) · [上传重试设计](docs/research/private-http-api.md) · [端到端测试](tests/api/test_lifecycle.py)
+
 <details>
 <summary>配置本地 PostgreSQL 开发环境</summary>
 

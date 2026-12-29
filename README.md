@@ -112,6 +112,32 @@ Verify history ownership and redact withdrawn sensitive content before calling. 
 
 [Conversation contract](docs/spec/09-graph.md) · [Research notes](docs/research/conversational-retrieval.md)
 
+## Private HTTP service
+
+Prepare PostgreSQL with pgvector and configure DATABASE_URL and OPENAI_API_KEY. The example binds only to loopback. Assess table locking for revision 0004 before migrating large datasets. Downgrading drops upload deduplication records.
+
+```bash
+uv sync --locked --extra dev
+uv run --locked alembic upgrade head
+uv run --locked uvicorn rag.main:app --host 127.0.0.1 --port 9000 --no-proxy-headers --no-access-log
+```
+
+**Business routes deny access by default.** Set `TRUSTED_GATEWAYS` to a JSON array of controlled direct gateway addresses, for example `["10.20.0.7/32"]`. For a remote gateway, bind to a private address and enforce network isolation and encrypted transport. Trusting loopback also trusts local processes. The gateway must authenticate requests, remove external Forwarded, X-Forwarded-For and identity headers, then inject exactly one `X-Authenticated-User`. Use stable 1–128 character IDs containing ASCII letters, digits and `._:@-`. Omit identity fields from request bodies.
+
+| Route | Usage |
+| --- | --- |
+| POST /documents | One UTF-8 Markdown file in the multipart field file. Supply Idempotency-Key. Returns 201 with document ID, status and chunk count. |
+| DELETE /documents/{id} | Owner-only soft deletion returns 204. Absent, deleted and foreign documents return 404. |
+| POST /retrieve | `{"query":"policy","top_k":8}` returns hits. |
+| POST /chat | `{"question":"What is the policy?","history":[]}` returns text, citations and status. |
+| GET /health and GET /ready | Public process and database probes. Neither checks model configuration or access. |
+
+Use a new random key for each logical upload. Retry with the same key, filename and bytes. In-flight or withdrawn uploads return 409 and mismatched content returns 422. Retries after a failed commit can incur another embedding charge. Defaults are 60 requests per user per minute per worker, 45 seconds per request and 256 KiB per upload. Enforce global quotas and connection limits at the gateway. Benchmark before sizing production capacity.
+
+The private schema is available at `/openapi.json`. Errors contain code and request_id, matching X-Request-ID. Enable INFO for rag.api.boundary to record route, status and duration. Keep request bodies, identity headers and query strings out of gateway logs.
+
+[API contract](docs/spec/10-api.md) · [Upload retries](docs/research/private-http-api.md) · [Integration tests](tests/api/test_lifecycle.py)
+
 <details>
 <summary>Set up PostgreSQL for development</summary>
 

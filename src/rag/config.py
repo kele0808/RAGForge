@@ -1,4 +1,4 @@
-from pydantic import Field, PositiveInt
+from pydantic import Field, IPvAnyNetwork, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,10 @@ class Settings(BaseSettings):
 
     rewrite_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     rag_timeout_seconds: float = Field(default=30.0, gt=0, allow_inf_nan=False)
+    max_upload_bytes: PositiveInt = 256 * 1024
+    trusted_gateways: list[IPvAnyNetwork] = Field(default_factory=list)
+    api_requests_per_minute: PositiveInt = 60
+    api_timeout_seconds: float = Field(default=45.0, gt=0, allow_inf_nan=False)
 
 
 settings = Settings()
