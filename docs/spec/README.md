@@ -6,14 +6,14 @@
 
 **参考项目:** 每一步的方案和代码都对照 [infiniflow/ragflow](https://github.com/infiniflow/ragflow)（以及同类生产 RAG）。好的采纳，不好的按我们的方案。规则见 [`.cursor/rules/ragforge-learning-norms.mdc`](../../.cursor/rules/ragforge-learning-norms.mdc)。栈不同（Peewee+MySQL+ES+MinIO+Redis vs. SQLAlchemy+Postgres/pgvector）——是参考系，不是模板。
 
-**Architecture:** LlamaIndex 只负责解析/切块/写入。PostgreSQL 是唯一索引（正文 + tsvector + pgvector + ACL）。Retrieval Service 先 ACL，再全文+向量召回，RRF 融合后 rerank，只返回 chunk。LangGraph 只编排「改写 → 检索 → 生成」。
+**Architecture:** 解析、切块和写入由 rag.ingest 与 rag.store 负责。PostgreSQL 是唯一索引（正文 + tsvector + pgvector + ACL）。Retrieval Service 先 ACL，再全文+向量召回，RRF 融合后 rerank，只返回 chunk。LangGraph 只编排「改写 → 检索 → 生成」。
 
-**Tech Stack:** Python 3.13 · FastAPI · SQLAlchemy 2 / asyncpg · Alembic · pgvector · OpenAI `text-embedding-3-small` · LlamaIndex · LangGraph · pytest
+**Tech Stack:** Python 3.13 · FastAPI · SQLAlchemy 2 / asyncpg · Alembic · pgvector · OpenAI `text-embedding-3-small` · pypdf · python-docx · LangGraph · pytest
 
 ## Global Constraints
 
 - 语言：Python 3.13（`requires-python = ">=3.13,<3.14"`），包路径固定为 `src/rag/`
-- Embedding：只允许 `text-embedding-3-small`，维度固定 `1536`；一个库一个模型，换模型必须改列类型并全量重 embed
+- 生产 Embedding：只允许 `text-embedding-3-small`，维度固定 `1536`；一个库一个模型，换模型必须改列类型并全量重 embed
 - 存储：PostgreSQL 是唯一索引；文档、chunk、向量、ACL 同一事务
 - 检索：先可见性谓词，再召回；过滤在 SQL 里，失败关闭；检索接口不调用 LLM
 - 权限：资源是 Document；searcher 只调用 `visible_clause`。本步谓词可以是 `owner_id`，升级授权表只改这一处
@@ -23,7 +23,7 @@
 - 融合：RRF，不是加权求和
 - 测试：每一步先写失败测试再写实现（TDD）
 - 密钥：只放 `.env`，不要提交；提交 `.env.example`
-- 不要一次铺开全部目录；按下面 11 步，每步结束必须能运行或测试
+- 不要一次铺开全部目录；按下面的步骤，每步结束必须能运行或测试
 
 ## 你现在在哪
 
@@ -51,6 +51,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 10 | [10-api.md](./10-api.md) | HTTP 可入库、可检索、可问答；`DELETE` 软删；`/health` `/ready` |
 | 11 | [11-parsers.md](./11-parsers.md) | PDF/DOCX 也能进同一套管线 |
 | 12 | [12-eval.md](./12-eval.md) | Recall@k / MRR@k 可复现评测；调参有数据 |
+| 13 | [13-evidence-pipeline.md](./13-evidence-pipeline.md) | 受限改写、有版本的父子切分、语义边界与上下文预算 |
 
 ## 依赖方向
 

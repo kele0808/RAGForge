@@ -106,7 +106,7 @@ answer = await run_rag(
 )
 ```
 
-Inject the authenticated identity, a request-scoped retriever and an AsyncOpenAI client supporting structured output. Only the rewriter receives history. Empty history skips rewriting. Ambiguous references reported by the model produce `needs_clarification` with no citations. Invalid rewrites raise `InvalidRewriteError`. The rewrite and overall deadlines default to 5 and 30 seconds, configured through `REWRITE_TIMEOUT_SECONDS` and `RAG_TIMEOUT_SECONDS`. Timeouts raise `TimeoutError` without retrying the original question.
+Inject the authenticated identity, a request-scoped retriever and an AsyncOpenAI client supporting structured output. The rewriter sees user turns only. One selected user turn goes to embedding, reranking and answer generation. The caller supplies the roles. Empty history skips rewriting. Ambiguous references reported by the model produce `needs_clarification` with no citations. Invalid rewrites raise `InvalidRewriteError`. The rewrite and overall deadlines default to 5 and 30 seconds, configured through `REWRITE_TIMEOUT_SECONDS` and `RAG_TIMEOUT_SECONDS`. Timeouts raise `TimeoutError` without retrying the original question.
 
 Verify history ownership and redact withdrawn sensitive content before calling. Supply at most 20 user or assistant messages, up to 2,000 characters each and 12,000 in total. The current question allows 2,000 characters. The graph keeps no session memory and retrieves fresh evidence each time a question resolves. It isolates inherited tracing callbacks and context variables, so pass dependencies explicitly.
 
@@ -180,3 +180,13 @@ uv run --locked python scripts/evaluate.py --out reports/eval.csv
 Each run evaluates 24 questions over 120 passages from the [Chinese XQuAD subset](fixtures/NOTICE.md) in temporary tables, rolls back and appends one row. Supply matching `--golden` and `--corpus` files to change datasets. Compare the [offline baseline](reports/baseline.csv) only across compatible inputs and settings. Hit measures any match, Recall measures the fraction of labeled passages retrieved and MRR measures first-match rank.
 
 **Use `--openai` only with authorization to send all passages and queries to the configured OpenAI endpoint (including OPENAI_BASE_URL overrides) and incur embedding charges on every run.** Independently enable `--rerank` with `uv sync --extra rerank` and a cached model. Check fallback_count for missing weights or timeouts. The default proxy cannot establish production quality. See the [contract](docs/spec/12-eval.md) and [limitations](docs/research/retrieval-evaluation.md).
+
+## Parent groups and context coverage
+
+Run `uv run alembic upgrade head` before deploying. Migration 0005 adds nullable parent, extracted-text offset and strategy metadata. Existing passages remain independently retrievable. New uploads use page, heading and sentence boundaries with a hard limit of 800 characters per child. Upload replays keep their original version. Stop new workers before downgrading, which discards hierarchy metadata.
+
+`/retrieve` returns children. Before generation, `/chat` checks access again and packs whole groups in first-hit order with children in source order. `CONTEXT_MAX_BYTES=32768` limits the two message bodies in UTF-8 bytes. Oversized groups are skipped. Standalone `run_rag` callers must pass `context_reader=ContextReader(session)` from `rag.retrieve.context` to enable the second check and expansion.
+
+`SEMANTIC_CHUNKING=true` enables additional embedding calls on new uploads. By default, exceeding 128 extra sentence vectors or 16,384 characters selects structural splitting before the extra calls. The experimental cosine distance threshold is 0.35 with at least 200 characters per side. Final child embedding costs also apply.
+
+Run `uv run --locked python scripts/evaluate_context.py` to compare both context policies using offline character vectors. See the [paired results and deployment gaps](docs/research/evidence-pipeline.md).

@@ -8,5 +8,6 @@
 | [私有 HTTP 与重试](private-http-api.md) | [Step 10](../spec/10-api.md) | 网关身份、强制请求键与事务去重 |
 | [文档解析与溯源](document-parsing.md) | [Step 11](../spec/11-parsers.md) | PDF 按页切块，DOCX 保留段落与表格顺序，整份校验 |
 | [检索评测与可复现性](retrieval-evaluation.md) | [Step 12](../spec/12-eval.md) | 记录检索排名和请求级精排降级 |
+| [从改写到证据覆盖](evidence-pipeline.md) | [Step 13](../spec/13-evidence-pipeline.md) | 受限改写、父子切分、语义边界与授权上下文 |
 
 每篇记录注明调研日期、论文与可核查的代码版本，回答为什么需要、怎样接入、其他方案如何解决、适用边界和代价。区分已验证结果与假设。模型、依赖或评测集变更后复查结论，并链接对应测试。

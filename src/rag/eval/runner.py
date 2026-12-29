@@ -40,7 +40,7 @@ class CharacterEncoder:
         return vector
 
 
-async def _seed(session, data, user_id, encoder):
+async def prepare_tables(session: AsyncSession) -> None:
     # Shadow both tables on the same connection. Never copy any application rows.
     await session.execute(text("SET LOCAL search_path = pg_temp, pg_catalog, public"))
     for table in ("documents", "chunks"):
@@ -49,6 +49,10 @@ async def _seed(session, data, user_id, encoder):
                 f"CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING DEFAULTS) ON COMMIT DROP"
             )
         )
+
+
+async def _seed(session, data, user_id, encoder):
+    await prepare_tables(session)
     vectors = await encoder.embed_text([p.content for p in data.passages])
     ids = {}
     for passage, vector in zip(data.passages, vectors, strict=True):

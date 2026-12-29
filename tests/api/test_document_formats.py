@@ -143,3 +143,48 @@ async def test_corrupt_second_page_rejects_entire_document(documents, pdf_bytes)
     r = await client.post("/documents", files={"file": ("damaged.pdf", damaged)})
     assert r.status_code == 422 and r.json()["code"] == "invalid_document"
     model.embeddings.create.assert_not_called()
+
+
+async def test_chat_expands_ranked_child_and_rebinds_original_offsets(
+    documents, db_session, monkeypatch
+):
+    import json
+    from uuid import UUID
+
+    from rag.store.repository import Repository
+
+    client, model = documents
+    rule = "甲" * 330 + "。"
+    exception = "例外条件" + "乙" * 120 + "。"
+    response = await client.post(
+        "/documents", files={"file": ("scope.md", (rule + exception).encode())}
+    )
+    assert response.status_code == 201 and response.json()["chunk_count"] == 2
+    rows = await Repository(db_session).get_chunks_by_document(
+        UUID(response.json()["document_id"])
+    )
+    result = await client.post("/retrieve", json={"query": "例外条件", "top_k": 1})
+    assert result.json()["hits"][0]["content"] == exception
+    from rag.retrieve.service import RetrieveService
+    from rag.types import ChunkHit
+
+    # The returned child alone cannot satisfy the model's selection of the rule.
+    seed = ChunkHit(**result.json()["hits"][0])
+    monkeypatch.setattr(RetrieveService, "retrieve", AsyncMock(return_value=[seed]))
+    msg = SimpleNamespace(content='{"selections":[{"n":1,"unit":1}]}', refusal=None)
+    model.chat.completions.create.return_value = SimpleNamespace(
+        choices=[SimpleNamespace(finish_reason="stop", message=msg)]
+    )
+    answer = (await client.post("/chat", json={"question": "例外条件"})).json()
+    data = json.loads(
+        model.chat.completions.create.await_args.kwargs["messages"][1]["content"]
+    )
+    assert [p["text"] for p in data["passages"]] == [rule, exception]
+    (cite,) = answer["citations"]
+    assert cite["chunk_id"] == str(rows[0].id)
+    assert rows[0].content[slice(*cite["chunk_range"])] == rule == cite["quote"]
+    # Simulate a previously retrieved seed after withdrawal. No generation is allowed.
+    assert (await client.delete("/documents/" + seed.document_id)).status_code == 204
+    after = await client.post("/chat", json={"question": "例外条件"})
+    assert after.json()["status"] == "no_evidence"
+    assert model.chat.completions.create.await_count == 1

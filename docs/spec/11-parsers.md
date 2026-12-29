@@ -1,5 +1,7 @@
 # Step 11 · PDF / DOCX 解析
 
+> [Step 13B](13-evidence-pipeline.md) 已替换默认切块器，新文档按页执行父子切分。原始文件解析与准入契约继续有效。
+
 **Goal:** 除 Markdown 外，`.pdf` 和 `.docx` 也能变成文本，然后走**同一套** chunker → embedder → repository。解析可以换，切块和 embedding 不许分叉。
 
 **Prerequisites:** Step 3 的 `split_markdown`/`Embedder`/`IngestPipeline`；Step 10 的 `/documents`。

@@ -17,9 +17,9 @@ HIT = ChunkHit("c", "d", "提前一天", "a", None, 0.9)
 ANSWER = Answer("提前一天", [], AnswerStatus.UNVERIFIED)
 
 
-def dependencies(rewrite="病假要提前多久"):
+def dependencies(rewrite=1):
     client = AsyncMock()
-    message = SimpleNamespace(content=json.dumps({"question": rewrite}), refusal=None)
+    message = SimpleNamespace(content=json.dumps({"user_turn": rewrite}), refusal=None)
     client.chat.completions.create.return_value = SimpleNamespace(
         choices=[SimpleNamespace(finish_reason="stop", message=message)]
     )
@@ -50,9 +50,11 @@ async def test_multi_turn_uses_same_query_and_only_current_evidence():
     args = dependencies()
     assert await run_rag(**args) == ANSWER
     args["retriever"].retrieve.assert_awaited_once_with(
-        RetrieveRequest("alice", "病假要提前多久", 8)
+        RetrieveRequest("alice", "事假要提前多久\n那病假呢", 8)
     )
-    args["generator"].generate.assert_awaited_once_with("病假要提前多久", [HIT])
+    args["generator"].generate.assert_awaited_once_with(
+        "那病假呢", [HIT], reference="事假要提前多久"
+    )
 
 
 async def test_ambiguous_question_stops_before_retrieval():
@@ -97,7 +99,7 @@ async def test_concurrent_requests_do_not_share_context():
     barrier = asyncio.Barrier(2)
 
     async def execute(user):
-        args = dependencies(user) | {"user_id": user}
+        args = dependencies(0) | {"user_id": user, "question": user}
 
         async def overlap(request):
             await barrier.wait()

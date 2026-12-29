@@ -106,7 +106,7 @@ answer = await run_rag(
 )
 ```
 
-传入已认证身份、当前请求独立的检索服务和支持结构化输出的 AsyncOpenAI 客户端。历史仅发给改写模型。无历史时跳过改写。模型报告指代不明时返回 `needs_clarification` 和空引用。改写响应不合法会抛出 `InvalidRewriteError`。改写及全图的默认等待时间分别为 5 秒和 30 秒，可配置 `REWRITE_TIMEOUT_SECONDS` 与 `RAG_TIMEOUT_SECONDS`。超时抛出 `TimeoutError`，不会改用原问题重试。
+传入已认证身份、当前请求独立的检索服务和支持结构化输出的 AsyncOpenAI 客户端。改写模型只接收用户轮次。选中的一轮用户原话还会传给向量、精排和回答模型。历史角色由调用方声明。无历史时跳过改写。模型报告指代不明时返回 `needs_clarification` 和空引用。改写响应不合法会抛出 `InvalidRewriteError`。改写及全图的默认等待时间分别为 5 秒和 30 秒，可配置 `REWRITE_TIMEOUT_SECONDS` 与 `RAG_TIMEOUT_SECONDS`。超时抛出 `TimeoutError`，不会改用原问题重试。
 
 调用方应核实历史归属并清除已撤回的敏感信息。每次最多传 20 条 user 或 assistant 消息，每条及当前问题均最多 2000 字，历史共计最多 12000 字。图不保存会话或复用旧命中，每次成功消解指代后重新检索。图运行时隔离上游追踪回调与上下文变量，依赖需显式传入。
 
@@ -180,3 +180,19 @@ uv run --locked python scripts/evaluate.py --out reports/eval.csv
 默认取 [XQuAD 中文子集](fixtures/NOTICE.md) 的 24 题、120 段，在会话临时表中运行，结束回滚。用 `--golden` 和 `--corpus` 指定自己的配对文件。每次追加一行，[基线](reports/baseline.csv) 供对照。Hit 表示命中任意正例，Recall 表示覆盖的标注比例，MRR 衡量首个正例的排名。对比时核对数据摘要、模型、候选预算和回退次数。
 
 **仅当允许外发且接受费用时使用 `--openai`**。该选项会将全部评测正文和问题发送到配置的 OpenAI 服务（会读取 OPENAI_BASE_URL），每次重跑都会重新向量化。可独立添加 `--rerank`，需安装 `uv sync --extra rerank` 并事先缓存模型。模型缺失或超时会降级，查看 fallback_count。默认基线仅用于离线回归。详见[评测规范](docs/spec/12-eval.md)和[研究局限](docs/research/retrieval-evaluation.md)。
+
+## 父子切分与上下文评测
+
+部署前执行 `uv run alembic upgrade head`。迁移 0005 增加可空的父段号、解析文本起点和策略版本。旧数据仍可检索，缺少父段关系时只回读本块。新文档按页、标题和句界切分，长句最多 800 字。相同上传键重放保留原版本。回滚时先下线新代码，删列会丢失层次信息。
+
+`/retrieve` 仍返回子块。`/chat` 在生成前按当前用户再次查库，按命中顺序装入完整父段，在同一父段内恢复原文顺序。默认 `CONTEXT_MAX_BYTES=32768` 限制两条消息正文的 UTF-8 字节数，超预算整组跳过。独立调用 `run_rag` 时需传入 `context_reader=ContextReader(session)`（来自 `rag.retrieve.context`）才能执行二次授权与展开。
+
+`SEMANTIC_CHUNKING=true` 会为新文档另行调用向量模型。默认限制每份额外 128 个句向量、16384 字，超限直接走结构切分。语义切点的左右最小段长为 200 字，余弦距离阈值 0.35。这些是实验参数，实际费用还取决于最终子块的向量化。
+
+```bash
+uv run --locked python scripts/evaluate_context.py
+CONTEXT_MAX_BYTES=8192 uv run --locked python scripts/evaluate_context.py
+SEMANTIC_CHUNKING=true uv run --locked python scripts/evaluate_context.py
+```
+
+以上命令仅用离线字符向量。参见[配对实验和上线缺口](docs/research/evidence-pipeline.md)。

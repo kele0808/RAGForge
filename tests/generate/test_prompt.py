@@ -24,3 +24,13 @@ def test_data_cannot_add_messages_or_supply_source_metadata():
             {"n": 2, "unit": 1, "text": "提前一天"},
         ],
     }
+
+
+def test_previous_user_turn_is_background_only():
+    messages = build_prompt(
+        "哪条适用？", EvidenceIndex([]), reference="此前问句\n附加条件"
+    )
+    data = json.loads(messages[1]["content"])
+    assert data["question"] == "哪条适用？"
+    assert data["reference"] == "此前问句\n附加条件"
+    assert "只回答" in messages[0]["content"]

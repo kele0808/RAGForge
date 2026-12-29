@@ -5,14 +5,13 @@ from typing import Literal
 from openai import AsyncOpenAI
 
 from rag.generate.citations import (
-    EvidenceIndex,
     SelectionResponse,
     compatible_answer,
     invalid_evidence,
     no_evidence,
 )
 from rag.generate.completion import completion_text
-from rag.generate.prompt import build_prompt
+from rag.generate.context import pack_context
 from rag.types import Answer, ChunkHit
 
 
@@ -30,13 +29,23 @@ class AnswerGenerator:
         self.chat_model = chat_model
         self._strict = mode == "strict"
 
-    async def generate(self, question: str, chunks: list[ChunkHit]) -> Answer:
-        # The caller may reuse its list during the network await.
-        snapshot = tuple(chunks)
-        index = EvidenceIndex(snapshot)
-        if not index:
-            return no_evidence()
+    async def generate(
+        self, question: str, chunks: list[ChunkHit], *, reference: str = ""
+    ) -> Answer:
+        return await self.generate_groups(
+            question, [[hit] for hit in chunks], reference=reference
+        )
 
+    async def generate_groups(
+        self, question: str, groups: list[list[ChunkHit]], *, reference: str = ""
+    ) -> Answer:
+        """Pack whole groups in retrieval order, accounting for escaping and unit IDs."""
+        packed = pack_context(
+            question, groups, strict=self._strict, reference=reference
+        )
+        if packed is None:
+            return no_evidence()
+        snapshot, index, messages = packed.chunks, packed.index, packed.messages
         options = {}
         if self._strict:
             options["response_format"] = {
@@ -49,7 +58,7 @@ class AnswerGenerator:
             }
         response = await self.client.chat.completions.create(
             model=self.chat_model,
-            messages=build_prompt(question, index, strict=self._strict),
+            messages=messages,
             temperature=0,
             max_completion_tokens=1024,
             **options,

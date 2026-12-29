@@ -7,6 +7,7 @@ from openai import AsyncOpenAI
 
 from rag.generate.answer import AnswerGenerator
 from rag.generate.rewrite import Conversation, Turn
+from rag.retrieve.context import ContextReader
 from rag.retrieve.service import RetrieveService
 from rag.types import Answer, ChunkHit
 
@@ -19,6 +20,7 @@ class RequestContext:
     retriever: RetrieveService
     generator: AnswerGenerator
     rewrite_client: AsyncOpenAI | None
+    context_reader: ContextReader | None
 
 
 class GraphInput(TypedDict):
@@ -26,6 +28,7 @@ class GraphInput(TypedDict):
 
 
 class RAGState(GraphInput):
+    reference: NotRequired[str]
     rewritten: NotRequired[str]
     hits: NotRequired[list[ChunkHit]]
     answer: NotRequired[Answer]

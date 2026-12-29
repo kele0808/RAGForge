@@ -15,6 +15,7 @@ from rag.generate.rewrite import Turn
 from rag.graph import run_rag
 from rag.ingest.embedder import Embedder
 from rag.ingest.pipeline import IngestPipeline
+from rag.retrieve.context import ContextReader
 from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.rerank import CrossEncoderReranker
 from rag.retrieve.service import RetrieveService
@@ -81,6 +82,7 @@ class GraphRunner(Protocol):
 
 
 async def get_graph_runner(
+    session: Annotated[AsyncSession, Depends(get_session)],
     service: Annotated[RetrieveService, Depends(get_retrieve_service)],
     client: Annotated[AsyncOpenAI, Depends(get_client)],
 ) -> GraphRunner:
@@ -89,4 +91,5 @@ async def get_graph_runner(
         retriever=service,
         generator=AnswerGenerator(client, settings.chat_model),
         rewrite_client=client,
+        context_reader=ContextReader(session),
     )

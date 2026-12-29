@@ -62,7 +62,7 @@ async def test_retrieve_again_after_document_is_withdrawn(db_session):
             {"role": "user", "content": "policy"},
             {"role": "assistant", "content": first.text},
         ],
-        rewrite_client=_model('{"question":"policy"}'),
+        rewrite_client=_model('{"user_turn":1}'),
         **args,
     )
     assert followup.status == "no_evidence" and not followup.citations

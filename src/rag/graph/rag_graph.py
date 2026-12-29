@@ -14,8 +14,9 @@ from openai import AsyncOpenAI
 
 from rag.config import settings
 from rag.generate.answer import AnswerGenerator
-from rag.generate.rewrite import Conversation, Turn, rewrite_conversation
+from rag.generate.rewrite import Conversation, Turn, select_reference
 from rag.graph.state import GraphInput, GraphOutput, RAGState, RequestContext
+from rag.retrieve.context import ContextReader
 from rag.retrieve.service import RetrieveService
 from rag.types import Answer, AnswerStatus, RetrieveRequest
 
@@ -23,10 +24,10 @@ from rag.types import Answer, AnswerStatus, RetrieveRequest
 async def _rewrite(
     state: RAGState, runtime: Runtime[RequestContext]
 ) -> dict[str, object]:
-    query = await rewrite_conversation(
+    reference = await select_reference(
         state["conversation"], client=runtime.context.rewrite_client
     )
-    if query is None:
+    if reference is None:
         return {
             "answer": Answer(
                 "请明确你指的是哪个对象或哪项规定。",
@@ -34,7 +35,9 @@ async def _rewrite(
                 AnswerStatus.NEEDS_CLARIFICATION,
             )
         }
-    return {"rewritten": query}
+    question = state["conversation"].question
+    query = reference + "\n" + question if reference else question
+    return {"rewritten": query, "reference": reference}
 
 
 def _route(state: RAGState) -> Literal["clarify", "retrieve"]:
@@ -50,7 +53,19 @@ async def _retrieve(
 
 
 async def _generate(state: RAGState, runtime: Runtime[RequestContext]) -> GraphOutput:
-    answer = await runtime.context.generator.generate(state["rewritten"], state["hits"])
+    ctx = runtime.context
+    question = state["conversation"].question
+    reference = state["reference"]
+    if ctx.context_reader is not None:
+        groups = await ctx.context_reader.expand(state["hits"], user_id=ctx.user_id)
+        answer = await ctx.generator.generate_groups(
+            question, groups, reference=reference
+        )
+    else:
+        # Standalone callers may inject non-SQL retrievers without a parent store.
+        answer = await ctx.generator.generate(
+            question, state["hits"], reference=reference
+        )
     return {"answer": answer}
 
 
@@ -85,6 +100,7 @@ async def run_rag(
     generator: AnswerGenerator,
     history: list[Turn] | None = None,
     rewrite_client: AsyncOpenAI | None = None,
+    context_reader: ContextReader | None = None,
 ) -> Answer:
     """Call with authenticated identity and history authorized for this request."""
     if (
@@ -93,7 +109,9 @@ async def run_rag(
         or re.search(r"[\x00\ud800-\udfff]", user_id)
     ):
         raise ValueError("user_id is required")
-    context = RequestContext(user_id, retriever, generator, rewrite_client)
+    context = RequestContext(
+        user_id, retriever, generator, rewrite_client, context_reader
+    )
     # Validate and copy caller-owned messages before LangGraph schedules any nodes.
     conversation = Conversation(
         question=question, history=[] if history is None else history

@@ -1,0 +1,54 @@
+"""Measure answer-span coverage without calling an external provider."""
+
+import asyncio
+import json
+from hashlib import sha256
+from pathlib import Path
+
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+from rag.config import settings
+from rag.eval.context_coverage import Span, benchmark
+from rag.eval.dataset import load_dataset
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+async def main() -> None:
+    data = load_dataset(FIXTURES / "eval.jsonl", FIXTURES / "eval-corpus.jsonl")
+    raw = (FIXTURES / "eval-spans.jsonl").read_bytes()
+    labels = raw.decode("utf-8").splitlines()
+    docs, cases = [], []
+    if len(data.passages) != 5 * len(data.questions):
+        raise ValueError("Unexpected XQuAD group size")
+    for i, (q, line) in enumerate(zip(data.questions, labels, strict=True)):
+        label = json.loads(line)
+        group = data.passages[i * 5 : i * 5 + 5]
+        # Rotate the original positive through all five positions.
+        positive = group.pop(0)
+        group.insert(i % 5, positive)
+        if (
+            label["id"] != q.notes
+            or q.expected_chunk_ids != [positive.chunk_id]
+            or not 0 <= label["start"] < label["end"] <= len(positive.content)
+        ):
+            raise ValueError("Invalid XQuAD annotation")
+        docs.append("\n\n".join(p.content for p in group))
+        shift = sum(len(p.content) + 2 for p in group[: i % 5])
+        cases.append(
+            (q.question, Span(str(i), shift + label["start"], shift + label["end"]))
+        )
+    engine = create_async_engine(settings.database_url, hide_parameters=True)
+    try:
+        async with AsyncSession(engine) as session:
+            result = await benchmark(session, docs, cases)
+            result.update(
+                dataset_sha256=data.digest, spans_sha256=sha256(raw).hexdigest()
+            )
+            print(json.dumps(result))
+    finally:
+        await engine.dispose()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

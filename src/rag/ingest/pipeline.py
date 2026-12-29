@@ -5,9 +5,9 @@ import uuid
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from rag.ingest.chunker import split_markdown
 from rag.ingest.embedder import Embedder
 from rag.ingest.formats import DocumentTooLarge, InvalidDocument, Section
+from rag.ingest.hierarchy import Piece, plan_chunks
 from rag.ingest.parser import MARKDOWN, load_file, parse_upload
 from rag.store.repository import NewChunk, Repository
 from rag.store.uploads import UploadResult, reserve_upload
@@ -18,7 +18,7 @@ class IngestPipeline:
         self,
         repo: Repository,
         embedder: Embedder,
-        chunker: Callable[[str], Sequence[str]] = split_markdown,
+        chunker: Callable[[str], Sequence[str]] | None = None,
     ) -> None:
         self.repo = repo
         self.embedder = embedder
@@ -56,20 +56,29 @@ class IngestPipeline:
             return UploadResult(reserved.id, len(chunks))
 
     async def _chunks(self, sections: list[Section]) -> list[NewChunk]:
-        # A chunk cannot straddle two physical pages. Number globally across them.
-        pieces: list[tuple[str, int | None]] = []
-        for section in sections:
-            for piece in self.chunker(section.text):
-                if piece.strip():
-                    pieces.append((piece, section.page))
-                    if len(pieces) > 512:
-                        raise DocumentTooLarge
+        if self.chunker is None:
+            pieces = await plan_chunks(sections, self.embedder)
+        else:
+            # Custom chunkers do not promise exact offsets or hierarchy.
+            pieces = []
+            for section in sections:
+                for value in self.chunker(section.text):
+                    if value.strip():
+                        pieces.append(Piece(value, section.page))
+                        if len(pieces) > 512:
+                            raise DocumentTooLarge
         if not pieces:
             raise InvalidDocument("no chunks")
-        vectors = await self.embedder.embed_text([text for text, _ in pieces])
+        vectors = await self.embedder.embed_text([piece.content for piece in pieces])
         return [
-            NewChunk(content=text, chunk_index=i, embedding=vector, page=page)
-            for i, ((text, page), vector) in enumerate(
-                zip(pieces, vectors, strict=True)
+            NewChunk(
+                content=piece.content,
+                chunk_index=i,
+                embedding=vector,
+                page=piece.page,
+                parent_index=piece.parent_index,
+                section_start=piece.start,
+                split_version=piece.version,
             )
+            for i, (piece, vector) in enumerate(zip(pieces, vectors, strict=True))
         ]

@@ -1,5 +1,7 @@
 # Step 9 · 问题改写与 LangGraph
 
+> [Step 13A](13-evidence-pipeline.md) 已更新改写协议，模型只选择历史用户轮次，当前问题由服务端原样保留。下文保留原始设计供追溯。
+
 **Goal:** 多轮对话时把「那病假呢」改写成独立问题，再走既有 `RetrieveService` + `AnswerGenerator`。LangGraph 只编排，不拥有索引。
 
 **Prerequisites:** Step 8 的 `ask` 返回 `Answer`。

@@ -18,6 +18,13 @@ class Settings(BaseSettings):
 
     rewrite_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     rag_timeout_seconds: float = Field(default=30.0, gt=0, allow_inf_nan=False)
+    context_max_bytes: PositiveInt = 32768
+    semantic_chunking: bool = False
+    semantic_max_units: int = Field(default=128, ge=2, le=512)
+    semantic_max_chars: int = Field(default=16384, ge=1, le=65536)
+    semantic_min_chars: int = Field(default=200, ge=1, le=1200)
+    semantic_distance: float = Field(default=0.35, gt=0, le=2)
+
     max_upload_bytes: PositiveInt = 256 * 1024
     max_binary_upload_bytes: PositiveInt = 5 * 1024 * 1024
     max_pdf_pages: PositiveInt = 100

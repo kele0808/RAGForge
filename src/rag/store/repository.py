@@ -21,6 +21,9 @@ class NewChunk:
     chunk_index: int
     embedding: list[float]
     page: int | None = None
+    parent_index: int | None = None
+    section_start: int | None = None
+    split_version: str | None = None
 
 
 class Repository:
@@ -57,6 +60,9 @@ class Repository:
                     content=c.content,
                     chunk_index=c.chunk_index,
                     page=c.page,
+                    parent_index=c.parent_index,
+                    section_start=c.section_start,
+                    split_version=c.split_version,
                     embedding=c.embedding,
                     tsv=func.to_tsvector("simple", c.content),
                 )
