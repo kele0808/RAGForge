@@ -102,8 +102,12 @@ class GatewayBoundary:
                     await denied(scope, receive, respond)
                     return
                 limit = (
-                    settings.max_upload_bytes + 16384
+                    max(settings.max_upload_bytes, settings.max_binary_upload_bytes)
+                    + 16384
                     if scope["path"] == "/documents"
+                    and request.headers.get("content-type", "")
+                    .lower()
+                    .startswith("multipart/form-data")
                     else 131072
                 )
                 # Bounded buffering covers chunked bodies and prevents multipart

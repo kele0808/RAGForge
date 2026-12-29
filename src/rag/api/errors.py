@@ -13,7 +13,13 @@ from starlette.exceptions import HTTPException
 
 from rag.generate.rewrite import InvalidRewriteError
 from rag.ingest.embedder import InvalidEmbeddingError
-from rag.ingest.pipeline import DocumentTooLarge, InvalidDocument
+from rag.ingest.formats import (
+    DocumentTooLarge,
+    EncryptedDocument,
+    InvalidDocument,
+    OCRRequired,
+)
+from rag.ingest.parser import ParserBusy
 from rag.store.uploads import UploadConflict, UploadMismatch
 
 
@@ -35,6 +41,9 @@ _ERRORS = {
     UploadMismatch: (422, "idempotency_mismatch"),
     UploadConflict: (409, "upload_conflict"),
     InvalidDocument: (422, "invalid_document"),
+    EncryptedDocument: (422, "encrypted_document"),
+    OCRRequired: (422, "ocr_required"),
+    ParserBusy: (503, "parser_busy"),
     DocumentTooLarge: (413, "payload_too_large"),
     SQLAlchemyError: (503, "database_unavailable"),
     PostgresError: (503, "database_unavailable"),

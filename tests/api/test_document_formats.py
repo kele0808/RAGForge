@@ -1,0 +1,145 @@
+"""Verify byte admission, provenance and rollback through real PostgreSQL."""
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import httpx
+import pytest
+from pydantic import IPvAnyNetwork
+from sqlalchemy import func, select
+
+from rag.api.deps import get_client
+from rag.config import settings
+from rag.main import create_app
+from rag.models.document import Document
+from rag.retrieve.rerank import FakeReranker
+
+
+@pytest.fixture
+async def documents(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "trusted_gateways", [IPvAnyNetwork("127.0.0.1")])
+    monkeypatch.setattr(settings, "max_binary_upload_bytes", 5 * 1024 * 1024)
+    monkeypatch.setattr(settings, "max_upload_bytes", 256 * 1024)
+    monkeypatch.setattr(settings, "api_requests_per_minute", 60)
+    app = create_app()
+    model = AsyncMock()
+
+    async def embeddings(model, input):
+        return SimpleNamespace(
+            data=[
+                SimpleNamespace(index=i, embedding=[1.0] * settings.embedding_dim)
+                for i in range(len(input))
+            ]
+        )
+
+    model.embeddings.create.side_effect = embeddings
+    app.dependency_overrides[get_client] = lambda: model
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers={"X-Authenticated-User": "alice", "Idempotency-Key": "attempt1"},
+        ) as client,
+    ):
+        app.state.reranker = FakeReranker()
+        yield client, model
+
+
+async def test_mixed_scan_rolls_back_and_pdf_retry_is_citable(
+    documents, db_session, scanned_pdf, pdf_bytes, monkeypatch
+):
+    client, model = documents
+
+    async def upload(raw):
+        return await client.post(
+            "/documents", files={"file": ("rules.PDF", raw, "application/pdf")}
+        )
+
+    failure = await upload(scanned_pdf)
+    assert failure.status_code == 422 and failure.json()["code"] == "ocr_required"
+    assert "Visible" not in failure.text
+    assert await db_session.scalar(select(func.count()).select_from(Document)) == 0
+    model.embeddings.create.assert_not_called()
+    success = await upload(pdf_bytes)
+    assert success.status_code == 201 and success.json()["chunk_count"] == 2
+    monkeypatch.setattr(settings, "max_pdf_pages", 1)
+    assert (await upload(pdf_bytes)).json() == success.json()
+    assert model.embeddings.create.await_count == 1
+    msg = SimpleNamespace(content='{"selections":[{"n":1,"unit":1}]}', refusal=None)
+    model.chat.completions.create.return_value = SimpleNamespace(
+        choices=[SimpleNamespace(finish_reason="stop", message=msg)]
+    )
+    answer = (await client.post("/chat", json={"question": "医院证明"})).json()
+    (cite,) = answer["citations"]
+    assert (cite["page"], cite["source"], cite["quote"]) == (
+        2,
+        "rules.PDF",
+        "病假需要医院证明。",
+    )
+    assert cite["document_id"] == success.json()["document_id"]
+    assert cite["char_range"] is None
+    assert answer["text"] == "病假需要医院证明。[1]"
+
+
+async def test_word_order_survives_retrieval(documents, docx_bytes):
+    client, _ = documents
+    mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    response = await client.post(
+        "/documents", files={"file": ("policy.docx", docx_bytes, mime)}
+    )
+    assert response.status_code == 201
+    result = await client.post("/retrieve", json={"query": "杭州"})
+    (hit,) = result.json()["hits"]
+    assert hit["page"] is None
+    assert hit["content"] == "报销规则\n城市\t限额\n杭州\t300元\n附加说明"
+
+
+async def test_file_limits_and_wrong_formats(documents, pdf_bytes, docx_bytes):
+    client, model = documents
+    for name, raw, status in [
+        ("fake.pdf", docx_bytes, 422),
+        ("fake.docx", pdf_bytes, 422),
+        ("fake.md", pdf_bytes, 422),
+        ("bad.xlsx", b"a", 400),
+        ("oversize.md", b"a" * 262145, 413),
+        ("oversize.pdf", b"x" * (5 * 1024 * 1024 + 1), 413),
+    ]:
+        r = await client.post("/documents", files={"file": (name, raw)})
+        assert r.status_code == status
+    model.embeddings.create.assert_not_called()
+
+
+async def test_binary_upload_larger_than_markdown_budget(documents, docx_bytes):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    client, _ = documents
+    body = BytesIO(docx_bytes)
+    with ZipFile(body, "a") as archive:
+        archive.writestr("word/media/extra.bin", b"x" * 300000)
+    r = await client.post("/documents", files={"file": ("a.docx", body.getvalue())})
+    assert r.status_code == 201
+
+
+async def test_corrupt_second_page_rejects_entire_document(documents, pdf_bytes):
+    from io import BytesIO
+
+    from pypdf import PdfReader, PdfWriter
+
+    client, model = documents
+    writer = PdfWriter(clone_from=BytesIO(pdf_bytes))
+    writer.pages[1].compress_content_streams()
+    output = BytesIO()
+    writer.write(output)
+    raw = output.getvalue()
+    # Corrupt only the compressed body. Leave all offsets and the first page intact.
+    start = raw.index(b"stream\n", raw.index(b"/Filter /FlateDecode")) + len(
+        b"stream\n"
+    )
+    end = raw.index(b"\nendstream", start)
+    damaged = raw[:start] + b"x" * (end - start) + raw[end:]
+    assert "Leave policy" in PdfReader(BytesIO(damaged)).pages[0].extract_text()
+    r = await client.post("/documents", files={"file": ("damaged.pdf", damaged)})
+    assert r.status_code == 422 and r.json()["code"] == "invalid_document"
+    model.embeddings.create.assert_not_called()

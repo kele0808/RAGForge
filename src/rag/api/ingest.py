@@ -1,6 +1,7 @@
-"""Synchronous Markdown upload and owner-only soft deletion."""
+"""Synchronous document upload and owner-only soft deletion."""
 
 import re
+from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -21,7 +22,7 @@ from starlette.exceptions import HTTPException as FormError
 
 from rag.api.deps import get_pipeline, get_session
 from rag.api.errors import Problem
-from rag.config import settings
+from rag.ingest.parser import SUPPORTED, file_limit
 from rag.ingest.pipeline import IngestPipeline
 from rag.store.repository import Repository
 
@@ -51,7 +52,7 @@ _UPLOAD_BODY = {
 }
 
 
-async def _read_markdown(request: Request) -> tuple[str, bytes]:
+async def _read_document(request: Request) -> tuple[str, bytes]:
     # A multipart parser may return the last completed part of a truncated body.
     media, options = parse_options_header(request.headers.get("content-type", ""))
     boundary = options.get(b"boundary")
@@ -69,15 +70,19 @@ async def _read_markdown(request: Request) -> tuple[str, bytes]:
         if not isinstance(file, UploadFile) or len(form.multi_items()) != 1:
             raise HTTPException(422)
         name = file.filename or ""
+        suffix = Path(name).suffix.lower()
         if (
-            not name.lower().endswith(".md")
-            or not name[:-3].strip()
+            suffix not in SUPPORTED
+            or not Path(name).stem.strip()
             or len(name.encode()) > 255
             or re.search(r"[\\/:\x00-\x1f\x7f]", name)
         ):
             raise HTTPException(400)
-        raw = await file.read(settings.max_upload_bytes + 1)
-        if len(raw) > settings.max_upload_bytes:
+        limit = file_limit(suffix)
+        if file.size is not None and file.size > limit:
+            raise HTTPException(413)
+        raw = await file.read(limit + 1)
+        if len(raw) > limit:
             raise HTTPException(413)
         return name, raw
     finally:
@@ -97,7 +102,7 @@ async def upload_document(
 ) -> DocumentResponse:
     if len(request.headers.getlist("idempotency-key")) != 1:
         raise HTTPException(422)
-    name, raw = await _read_markdown(request)
+    name, raw = await _read_document(request)
     result = await pipeline.ingest_upload(
         raw, source=name, owner_id=request.state.user_id, key=key
     )

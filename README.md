@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**Hybrid search over Markdown in PostgreSQL.** RAGForge stores text and embeddings together, searches them with PostgreSQL full-text search and pgvector, then combines the two rankings with reciprocal rank fusion (RRF).
+**Hybrid search over Markdown, text-based PDFs and DOCX in PostgreSQL.** RAGForge stores text and embeddings together, searches them with PostgreSQL full-text search and pgvector, then combines the two rankings with reciprocal rank fusion (RRF).
 
 ## Why combine two rankings?
 
@@ -126,17 +126,25 @@ uv run --locked uvicorn rag.main:app --host 127.0.0.1 --port 9000 --no-proxy-hea
 
 | Route | Usage |
 | --- | --- |
-| POST /documents | One UTF-8 Markdown file in the multipart field file. Supply Idempotency-Key. Returns 201 with document ID, status and chunk count. |
+| POST /documents | One UTF-8 Markdown, text PDF or DOCX file in the multipart field file. Supply Idempotency-Key. Returns 201 with document ID, status and chunk count. |
 | DELETE /documents/{id} | Owner-only soft deletion returns 204. Absent, deleted and foreign documents return 404. |
 | POST /retrieve | `{"query":"policy","top_k":8}` returns hits. |
 | POST /chat | `{"question":"What is the policy?","history":[]}` returns text, citations and status. |
 | GET /health and GET /ready | Public process and database probes. Neither checks model configuration or access. |
 
-Use a new random key for each logical upload. Retry with the same key, filename and bytes. In-flight or withdrawn uploads return 409 and mismatched content returns 422. Retries after a failed commit can incur another embedding charge. Defaults are 60 requests per user per minute per worker, 45 seconds per request and 256 KiB per upload. Enforce global quotas and connection limits at the gateway. Benchmark before sizing production capacity.
+Use a new random key for each logical upload. Retry with the same key, filename and bytes. In-flight or withdrawn uploads return 409 and mismatched content returns 422. Retries after a failed commit can incur another embedding charge. Defaults are 60 requests per user per minute per worker, 45 seconds per request and 256 KiB per Markdown upload or 5 MiB per PDF or DOCX. Enforce global quotas and connection limits at the gateway. Benchmark before sizing production capacity.
 
 The private schema is available at `/openapi.json`. Errors contain code and request_id, matching X-Request-ID. Enable INFO for rag.api.boundary to record route, status and duration. Keep request bodies, identity headers and query strings out of gateway logs.
 
 [API contract](docs/spec/10-api.md) · [Upload retries](docs/research/private-http-api.md) · [Integration tests](tests/api/test_lifecycle.py)
+
+## Document parsing and provenance
+
+Use `parse_file(path)` for local text extraction or `await pipeline.ingest_file(path, owner_id=...)` for local ingestion. The upload route accepts one `.md`, `.markdown`, `.pdf` or `.docx` file. Binary parsing requires Linux resource limits and an installed package. Each application process can run two parser subprocesses concurrently. Budget memory accordingly. The workers run without the application environment. Use container isolation and egress restrictions as well.
+
+PDF citations retain one-based physical page numbers, including gaps for blank pages. The default limit is 100 pages. A detected scan without readable text rejects the entire PDF with `422 ocr_required`. Run OCR separately and verify the result. Word extraction preserves body paragraphs and simple tables in order, without assigning page numbers. Review mixed image/text pages, headers, footers, multi-column layouts and complex tables manually. Detected corruption or encryption aborts ingestion.
+
+Configure `MAX_UPLOAD_BYTES`, `MAX_BINARY_UPLOAD_BYTES`, `MAX_PDF_PAGES` and `PARSER_TIMEOUT_SECONDS`. Over-budget requests return 413, saturation 503 and timeouts 504. See the [parser contract](docs/spec/11-parsers.md) and [research notes](docs/research/document-parsing.md).
 
 <details>
 <summary>Set up PostgreSQL for development</summary>

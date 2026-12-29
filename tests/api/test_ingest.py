@@ -23,7 +23,7 @@ async def test_markdown_upload(client, app):
 
 
 @pytest.mark.parametrize(
-    ("name", "status"), [("bad.pdf", 400), ("../a.md", 400), ("a\\b.md", 400)]
+    ("name", "status"), [("bad.xlsx", 400), ("../a.md", 400), ("a\\b.md", 400)]
 )
 async def test_reject_paths_and_other_formats(client, name, status):
     r = await client.post("/documents", files={"file": (name, b"a")}, headers=KEY)

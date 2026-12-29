@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from alembic import command
 
+pytest_plugins = ["document_fixtures"]
+
 _TEST_DB_URL = "postgresql+asyncpg://rag:rag@localhost:5432/ragforge_test"
 os.environ["DATABASE_URL"] = _TEST_DB_URL
 REPO_ROOT = Path(__file__).resolve().parent.parent

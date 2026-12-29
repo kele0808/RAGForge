@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-**用 PostgreSQL 对 Markdown 文档做混合检索。** RAGForge 将正文和向量存进同一个数据库，分别用 PostgreSQL 全文检索和 pgvector 查找候选片段，再用倒数排名融合（RRF）合并结果。
+**用 PostgreSQL 对 Markdown、文字版 PDF 和 DOCX 做混合检索。** RAGForge 将正文和向量存进同一个数据库，分别用 PostgreSQL 全文检索和 pgvector 查找候选片段，再用倒数排名融合（RRF）合并结果。
 
 ## 为什么要融合两份排名？
 
@@ -126,17 +126,25 @@ uv run --locked uvicorn rag.main:app --host 127.0.0.1 --port 9000 --no-proxy-hea
 
 | 路径 | 调用方式 |
 | --- | --- |
-| POST /documents | multipart 仅一个 file，UTF-8 Markdown，必须提供 Idempotency-Key。返回 201、文档 ID、状态和片段数。 |
+| POST /documents | multipart 仅一个 file，支持 UTF-8 Markdown、文字版 PDF 和 DOCX，必须提供 Idempotency-Key。返回 201、文档 ID、状态和片段数。 |
 | DELETE /documents/{id} | 所有者软删成功返回 204。不存在、已删或其他所有者均返回 404。 |
 | POST /retrieve | `{"query":"病假","top_k":8}` 返回 hits。 |
 | POST /chat | `{"question":"病假需要证明吗？","history":[]}` 返回有状态的引用答案。 |
 | GET /health 与 GET /ready | 免认证。前者验证进程，后者检查数据库连接。两者均不验证模型配置或权限。 |
 
-每次逻辑上传使用新的随机键，重试保留同一键、文件名和原始字节。处理中或已撤回返回 409，内容冲突返回 422。模型调用成功后数据库若未提交，重试仍可能再次计费。每个工作进程默认每位用户每分钟 60 次，HTTP 等待上限 45 秒，文件上限 256 KiB。网关负责全局配额、连接和并发限制。实际容量需要压测。
+每次逻辑上传使用新的随机键，重试保留同一键、文件名和原始字节。处理中或已撤回返回 409，内容冲突返回 422。模型调用成功后数据库若未提交，重试仍可能再次计费。每个工作进程默认每位用户每分钟 60 次，HTTP 等待上限 45 秒，Markdown 上限 256 KiB，PDF 与 DOCX 上限 5 MiB。网关负责全局配额、连接和并发限制。实际容量需要压测。
 
 网关鉴权后可访问 `/openapi.json`。错误响应含 code 和 request_id，关联 X-Request-ID。在日志配置中启用 rag.api.boundary 的 INFO 级别查看路由、状态和耗时。网关日志也应排除正文、身份头和查询参数。
 
 [服务契约](docs/spec/10-api.md) · [上传重试设计](docs/research/private-http-api.md) · [端到端测试](tests/api/test_lifecycle.py)
+
+## 文档解析与引用
+
+本地调用 `parse_file(path)` 读取纯文本，或通过 `await pipeline.ingest_file(path, owner_id=...)` 入库。HTTP 上传只接受单个 `.md`、`.markdown`、`.pdf` 或 `.docx` 文件。二进制解析依赖 Linux 的资源限制和已安装的项目包。应用进程最多并发两个子进程，需为每个子进程预留内存。子进程不继承应用环境变量，仍应在受限容器运行并限制出网。
+
+PDF 默认最多 100 页。引文页码从 1 开始，跳过空白页时保留原页号。扫描页缺少文字层时整份返回 `422 ocr_required`，请先在可信环境完成 OCR 并复核。Word 按顺序读取正文和简单表格，页码为空。图文混排、页眉页脚、跨页表格和多栏阅读顺序需要人工核对。检测到加密或损坏时，不会用部分结果入库。
+
+可用 `MAX_UPLOAD_BYTES`、`MAX_BINARY_UPLOAD_BYTES`、`MAX_PDF_PAGES` 和 `PARSER_TIMEOUT_SECONDS` 配置上限。超限返回 413，解析繁忙 503，等待超时 504。详见[解析契约](docs/spec/11-parsers.md)和[研究记录](docs/research/document-parsing.md)。
 
 <details>
 <summary>配置本地 PostgreSQL 开发环境</summary>
