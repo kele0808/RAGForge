@@ -25,6 +25,7 @@ class AnswerStatus(StrEnum):
     EXTRACTED = "extracted"
     UNVERIFIED = "unverified"
     NO_EVIDENCE = "no_evidence"
+    NEEDS_CLARIFICATION = "needs_clarification"
     INVALID_EVIDENCE = "invalid_evidence"
 
 

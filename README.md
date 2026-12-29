@@ -90,6 +90,28 @@ A chunk can appear more than once. Use `answer_range` for trusted markers and `c
 
 [Citation contract](docs/spec/08-citations.md) · [Research notes](docs/research/extractive-citations.md) · [Database integration test](tests/generate/test_citation_acl.py)
 
+## Follow-up questions
+
+```python
+from rag.generate.answer import AnswerGenerator
+from rag.graph import run_rag
+
+answer = await run_rag(
+    user_id=authenticated_user_id,
+    question="What about sick leave?",
+    history=[{"role": "user", "content": "How much notice does personal leave require?"}],
+    retriever=retriever,
+    generator=AnswerGenerator(client),
+    rewrite_client=client,
+)
+```
+
+Inject the authenticated identity, a request-scoped retriever and an AsyncOpenAI client supporting structured output. Only the rewriter receives history. Empty history skips rewriting. Ambiguous references reported by the model produce `needs_clarification` with no citations. Invalid rewrites raise `InvalidRewriteError`. The rewrite and overall deadlines default to 5 and 30 seconds, configured through `REWRITE_TIMEOUT_SECONDS` and `RAG_TIMEOUT_SECONDS`. Timeouts raise `TimeoutError` without retrying the original question.
+
+Verify history ownership and redact withdrawn sensitive content before calling. Supply at most 20 user or assistant messages, up to 2,000 characters each and 12,000 in total. The current question allows 2,000 characters. The graph keeps no session memory and retrieves fresh evidence each time a question resolves. It isolates inherited tracing callbacks and context variables, so pass dependencies explicitly.
+
+[Conversation contract](docs/spec/09-graph.md) · [Research notes](docs/research/conversational-retrieval.md)
+
 <details>
 <summary>Set up PostgreSQL for development</summary>
 

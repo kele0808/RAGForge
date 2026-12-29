@@ -90,6 +90,28 @@ for citation in answer.citations:
 
 [引用规格](docs/spec/08-citations.md) · [研究与验证方法](docs/research/extractive-citations.md) · [数据库集成测试](tests/generate/test_citation_acl.py)
 
+## 多轮追问
+
+```python
+from rag.generate.answer import AnswerGenerator
+from rag.graph import run_rag
+
+answer = await run_rag(
+    user_id=authenticated_user_id,
+    question="那病假呢？",
+    history=[{"role": "user", "content": "事假要提前多久申请？"}],
+    retriever=retriever,
+    generator=AnswerGenerator(client),
+    rewrite_client=client,
+)
+```
+
+传入已认证身份、当前请求独立的检索服务和支持结构化输出的 AsyncOpenAI 客户端。历史仅发给改写模型。无历史时跳过改写。模型报告指代不明时返回 `needs_clarification` 和空引用。改写响应不合法会抛出 `InvalidRewriteError`。改写及全图的默认等待时间分别为 5 秒和 30 秒，可配置 `REWRITE_TIMEOUT_SECONDS` 与 `RAG_TIMEOUT_SECONDS`。超时抛出 `TimeoutError`，不会改用原问题重试。
+
+调用方应核实历史归属并清除已撤回的敏感信息。每次最多传 20 条 user 或 assistant 消息，每条及当前问题均最多 2000 字，历史共计最多 12000 字。图不保存会话或复用旧命中，每次成功消解指代后重新检索。图运行时隔离上游追踪回调与上下文变量，依赖需显式传入。
+
+[多轮检索规格](docs/spec/09-graph.md) · [研究及验证方法](docs/research/conversational-retrieval.md)
+
 <details>
 <summary>配置本地 PostgreSQL 开发环境</summary>
 

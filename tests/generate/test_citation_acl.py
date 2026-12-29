@@ -3,11 +3,7 @@
 import json
 from unittest.mock import AsyncMock
 
-try:
-    import httpx2 as httpx
-except ImportError:  # Older OpenAI clients use HTTPX 0.x.
-    import httpx
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, DefaultAsyncHttpxClient
 from sqlalchemy import func, update
 
 from rag.config import settings
@@ -19,6 +15,15 @@ from rag.retrieve.rerank import FakeReranker
 from rag.retrieve.service import RetrieveService
 from rag.retrieve.vector import VectorSearcher
 from rag.store.repository import NewChunk, Repository
+
+# LangGraph and the SDK can install different HTTPX generations side by side.
+try:
+    import httpx2 as httpx
+except ImportError:
+    import httpx
+else:
+    if not issubclass(DefaultAsyncHttpxClient, httpx.AsyncClient):
+        import httpx
 
 
 async def test_only_visible_evidence_crosses_generation_boundary(db_session):

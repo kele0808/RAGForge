@@ -12,6 +12,8 @@ dependencies = [
     "greenlet>=3.0",
     "psycopg[binary]>=3.2",
     "openai>=1.55.3",
+    "langgraph>=1.0,<2",
+    "langsmith>=0.3,<1",
 ]
 
 [project.optional-dependencies]

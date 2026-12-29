@@ -10,122 +10,49 @@
 
 ## 完成标准
 
-- [ ] `rewrite_question(question, history) -> str`：无 history 时原样返回
-- [ ] 有 history 时，fake LLM 可测：prompt 含历史和当前句
-- [ ] `rag_graph` 节点顺序：`rewrite → retrieve → generate`
-- [ ] 单轮（history=[]）与直接 `ask` 行为一致（同一 retriever/generator 注入时）
-- [ ] graph 不 import `rag.ingest`，不写 PG
+- [x] `rewrite_question(question, history) -> str | None`：无 history 时原样返回
+- [x] 有 history 时，fake LLM 可测：prompt 含历史和当前句
+- [x] `rag_graph` 节点顺序：`rewrite → retrieve → generate`
+- [x] 单轮（history=[]）与直接 `ask` 行为一致（同一 retriever/generator 注入时）
+- [x] graph 不 import `rag.ingest`，不写 PG
 
-## Files
-
-- Create: `src/rag/generate/rewrite.py`
-- Create: `src/rag/graph/__init__.py`
-- Create: `src/rag/graph/state.py`
-- Create: `src/rag/graph/rag_graph.py`
-- Create: `tests/generate/test_rewrite.py`
-- Create: `tests/graph/test_graph.py`
-- Modify: `pyproject.toml`：`"langgraph>=0.2"`
-- Modify: `src/rag/config.py` 如需：无新配置也可以
-
-## State
-
-```python
-class Turn(TypedDict):
-    role: str   # "user" | "assistant"
-    content: str
-
-class RAGState(TypedDict):
-    user_id: str
-    question: str
-    history: list[Turn]
-    rewritten: str
-    hits: list[ChunkHit]      # 若 TypedDict 难放 dataclass，用 list[dict]
-    answer: Answer | None
-```
-
-若 TypedDict 与 dataclass 别扭，hits 在图里用 `list[ChunkHit]` 的普通 dataclass state（LangGraph 支持 pydantic/dataclass）。推荐 `pydantic.BaseModel` 做 state，字段同上。
-
-## rewrite 规则
-
-无 history：
-
-```python
-def rewrite_question(question: str, history: list[Turn], llm=None) -> str:
-    if not history:
-        return question.strip()
-    ...
-```
-
-有 history：调用 chat 模型，prompt 必须要求：
-
-- 输出**一句**完整、可检索的独立问题
-- 不要回答问题
-- 把指代（这/那/它/病假呢）解析成实体
-
-单测无 LLM：`history=[]` → 等于原句。
-
-有 LLM 的单测用 fake：捕获 messages，断言系统/用户内容里同时出现上一轮「请假要提前一天」和本轮「那病假呢」。
-
-## Graph 节点
-
-```python
-async def node_rewrite(state) -> dict:
-    rewritten = await rewriter.rewrite(state.question, state.history)
-    return {"rewritten": rewritten}
-
-async def node_retrieve(state) -> dict:
-    hits = await retriever.retrieve(RetrieveRequest(
-        user_id=state.user_id,
-        query=state.rewritten,
-        top_k=8,
-    ))
-    return {"hits": hits}
-
-async def node_generate(state) -> dict:
-    answer = await generator.generate(state.rewritten, state.hits)
-    return {"answer": answer}
-```
-
-边：`rewrite → retrieve → generate → END`。
-
-入口函数：
+## 接口与状态
 
 ```python
 async def run_rag(
     *,
     user_id: str,
     question: str,
+    retriever: RetrieveService,
+    generator: AnswerGenerator,
     history: list[Turn] | None = None,
-) -> Answer:
+    rewrite_client: AsyncOpenAI | None = None,
+) -> Answer: ...
 ```
 
-## 测试
+- [改写](../../src/rag/generate/rewrite.py) 的独立入口为异步 `rewrite_question(question, history, *, client=None) -> str | None`。有历史时必须提供客户端。图与独立入口共用已校验的 Conversation 改写逻辑。
+- [状态](../../src/rag/graph/state.py) 将问题、历史副本和逐步产生的 rewritten、hits、answer 与独立 RequestContext 区分。身份和请求依赖只属于后者。
+- [图](../../src/rag/graph/rag_graph.py) 使用 LangGraph 1.x runtime context。正常路径 START → rewrite → retrieve → generate → END，歧义路径 rewrite → END。生成和检索都用同一个独立问题。图不入库、不写 checkpoint、不调用 RetrievalQA 或工具。
+- [响应校验](../../src/rag/generate/completion.py) 供改写与生成共用。响应文本上限 16 KiB，改写最多 1024 输出 token。提示约束为单个独立问题，服务端能检查结构和单行格式，不能证明模型一定遵循语义指令。
 
-`tests/graph/test_graph.py`：
+### 决策与失败语义
 
-- 注入 fake retriever（记录收到的 query）和 fake generator
-- history 为空：retriever 收到的 query == 原始 question
-- history 非空 + fake rewriter 返回 `病假超过三天需要什么`：retriever 收到改写后的句子，而不是「那病假呢」
+- [x] 无历史跳过改写模型，直接使用原问题，与 ask 保持一致。有历史时以单独系统消息和 JSON 数据指令改写，只允许结构化 `{"question":"完整问题"}` 或 `{"question":null}`。后者表示需用户澄清。此时返回固定提示、空引用和 needs_clarification，立即结束。无检索证据沿用 no_evidence。
+- [x] 任何额外字段、重复键、拒绝、截断、空白、多行、超过 2000 字或缺失当轮数字标识的输出均抛 InvalidRewriteError。不得用原问题重试。检查当前问题中含十进制数字的标识集合，包括常见负号和百分号，新增数字标识须来自历史。该检查无法判定自然语言同义或否定关系。
+- [x] 改写等待上限 REWRITE_TIMEOUT_SECONDS 默认 5 秒，总时限 RAG_TIMEOUT_SECONDS 默认 30 秒，均须为正且有限。超时抛 TimeoutError。其他依赖错误与取消原样传播。全图不配置自动重试，SDK 自身重试受等待上限约束。
 
-不要在图测试里打真实 OpenAI。
+### 请求边界
 
-## 不要做的事
+- [x] 入口只接受已认证身份、非空问题（上限 2000 字）和当前会话的历史消息。按 Step 10 的 Turn 定义最多 20 条，每条非空且不超过 2000 字，累计最多 12000 字。仅接受 user / assistant 和 content，拒绝其他字段。不得静默截断。调用方负责历史归属，输入文本不构成授权。
+- [x] 身份和依赖经 LangGraph 单次调用的 runtime context 提供，禁止用模型结果覆写。图结构可复用，无持久化、无历史缓存，不把原始历史传给检索或生成。只返回本次 Answer，不输出内部状态。在隔离的 asyncio 任务上下文中运行，禁用自动 LangSmith 追踪，避免继承调用方回调。依赖需显式注入，不能依赖调用方 ContextVar。
+- [x] 每次重新按用户身份检索 Top 8。跨请求共享图时每个请求独立注入数据库会话。使用当前证据生成，禁止把上一轮文本当证据。仅可在上游重新提交问题后开启新请求，不从旧快照恢复命中。
 
-- 不要用 LangChain `RetrievalQA`
-- 不要在 graph 里做切块入库
-- 不要加 multi-agent、工具调用
-- 不要 checkpoint 到 Postgres（第一期内存跑通即可）
+### 验收
 
-## Commit
+- [x] 离线覆盖单轮对齐、正确改写、澄清短路、伪造身份、超限、并发隔离、节点超时、取消清理和错误传播。真实 PostgreSQL 验证多轮中权限和已删除资料不因历史而绕过。
+- [x] [研究依据](../research/conversational-retrieval.md)、接入文档、独立评审、锁文件和全套回归齐备。
 
-```bash
-git commit -m "$(cat <<'EOF'
-Orchestrate rewrite, retrieve, and generate with LangGraph.
 
-EOF
-)"
-```
+## 交付
 
-## 下一步
-
-[10-api.md](./10-api.md)：把入库和问答暴露成 HTTP。
+提交信息 `Orchestrate rewrite, retrieve, and generate with LangGraph.`。下一步 [HTTP 接口](10-api.md) 需保留澄清状态，并在调用前验证身份与历史归属。

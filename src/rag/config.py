@@ -16,5 +16,8 @@ class Settings(BaseSettings):
     rerank_timeout_seconds: float = Field(default=2.0, gt=0, allow_inf_nan=False)
     rerank_max_concurrency: PositiveInt = 2
 
+    rewrite_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
+    rag_timeout_seconds: float = Field(default=30.0, gt=0, allow_inf_nan=False)
+
 
 settings = Settings()

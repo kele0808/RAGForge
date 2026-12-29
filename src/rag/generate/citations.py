@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from collections.abc import Sequence
@@ -10,10 +9,10 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict
 
+from rag.generate.completion import parse_object
 from rag.types import Answer, AnswerStatus, ChunkHit, Citation
 
 logger = logging.getLogger(__name__)
-MAX_RESPONSE_BYTES = 16 * 1024
 MAX_SELECTIONS = 16
 _BOUNDARY = re.compile(r"[。！？!?]+[”’」』）]*|\.(?=\s|$)|[\r\n]+")
 _MARKER = re.compile(r"\[([+-]?\d+)\]")
@@ -41,13 +40,6 @@ def invalid_evidence() -> Answer:
     # Validation errors may echo model input, including sensitive passages.
     logger.warning("Rejected unverifiable generation output")
     return Answer("无法核验引用，暂不能回答。", [], AnswerStatus.INVALID_EVIDENCE)
-
-
-def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("Duplicate JSON field")
-    return result
 
 
 @dataclass(frozen=True)
@@ -102,9 +94,7 @@ class EvidenceIndex:
 
     def resolve(self, raw: str) -> Answer:
         try:
-            if len(raw.encode()) > MAX_RESPONSE_BYTES:
-                return invalid_evidence()
-            data = json.loads(raw, object_pairs_hook=_unique_keys)
+            data = parse_object(raw)
             choices = SelectionResponse.model_validate(data).selections
         except (ValueError, RecursionError):
             return invalid_evidence()

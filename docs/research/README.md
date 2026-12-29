@@ -4,5 +4,6 @@
 | --- | --- | --- |
 | [有限候选上的跨编码器精排](cross-encoder-rerank.md) | [Step 7](../spec/07-rerank.md) | 接入本地 BGE，保留 RRF 回退 |
 | [可核验的原文引用](extractive-citations.md) | [Step 8](../spec/08-citations.md) | 服务端划定范围，模型选择句段，整答校验 |
+| [多轮检索与澄清](conversational-retrieval.md) | [Step 9](../spec/09-graph.md) | 历史只用于改写，指代不明时暂停，按当前权限检索 |
 
 每篇记录注明调研日期、论文与可核查的代码版本，回答为什么需要、怎样接入、其他方案如何解决、适用边界和代价。区分已验证结果与假设。模型、依赖或评测集变更后复查结论，并链接对应测试。

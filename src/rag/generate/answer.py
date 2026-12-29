@@ -5,13 +5,13 @@ from typing import Literal
 from openai import AsyncOpenAI
 
 from rag.generate.citations import (
-    MAX_RESPONSE_BYTES,
     EvidenceIndex,
     SelectionResponse,
     compatible_answer,
     invalid_evidence,
     no_evidence,
 )
+from rag.generate.completion import completion_text
 from rag.generate.prompt import build_prompt
 from rag.types import Answer, ChunkHit
 
@@ -54,25 +54,9 @@ class AnswerGenerator:
             max_completion_tokens=1024,
             **options,
         )
-        # SDK deserialization may accept malformed provider responses.
-        choices = getattr(response, "choices", None)
-        if not isinstance(choices, list) or len(choices) != 1:
-            return invalid_evidence()
-        choice = choices[0]
-        message = getattr(choice, "message", None)
-        content = getattr(message, "content", None)
-        if (
-            getattr(choice, "finish_reason", None) != "stop"
-            or getattr(message, "refusal", None) is not None
-            or not isinstance(content, str)
-            or not content
-        ):
+        content = completion_text(response)
+        if content is None:
             return invalid_evidence()
         if self._strict:
             return index.resolve(content)
-        try:
-            if len(content.encode()) > MAX_RESPONSE_BYTES:
-                return invalid_evidence()
-        except UnicodeEncodeError:
-            return invalid_evidence()
         return compatible_answer(content, snapshot)
