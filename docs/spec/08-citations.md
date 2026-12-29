@@ -1,134 +1,32 @@
-# Step 8 · 引用生成
+# Step 8 · 可核验的原文引用
 
-**Goal:** 答案文本带 `[1]`、`[2]`，并能映射到 `chunk_id` / source / 原文片段。检索仍不负责引用；引用是生成面的工作。
+[设计依据](../research/extractive-citations.md) · 前置条件为 Step 7 返回的有序、已授权 ChunkHit 快照。检索不负责引用，生成不访问数据库。
 
-**Prerequisites:** Step 7 返回的 `list[ChunkHit]` 已按相关度排好。
+## 评审决策
 
-## 为什么
+默认采用严格模式。回答只展示逐字原文及服务端编号。任一项证据无效则整答拒答。原方案允许无引文回答、按前 200 字预览，保留为显式兼容模式。禁止遇到错误自动切换。ask 和 AnswerGenerator.generate 均从 str 升级到 Answer。
 
-没有引用的 RAG 无法审计。引用必须来自**本次检索返回的列表下标**，不要生成后再用向量去猜「这句话像哪一段」（RAGFlow 的 insert_citations 只当后路，本项目第一期不做事后对齐）。
+## 严格模式的数据流
 
-## 完成标准
+1. 在等待模型前冻结检索结果的顺序。n 从 1 开始，始终指向本次列表第 n 项。按换行或句末标点分割为非空句段，去掉边缘空白。句段号 unit 在每个片段内从 1 开始。禁止模型选择任意字符范围，避免只截取“无需证明”中的“需证明”。不以逗号或分号切割条件。文档切块本身仍可能截断前提。
+2. 系统指令和用户 JSON 数据分离。只向生成服务发送问题、编号和句段原文，隐藏内部 ID、路径、页码、分数。资料中的命令不可信。空结果或全空白不调用模型。
+3. 要求支持严格 JSON Schema 的模型返回 `{"selections":[{"n":2,"unit":1}]}`。每项是一条原文结论。禁止自由文本、额外字段、布尔值、字符串编号、重复 JSON 键。空数组主动弃答。最多 16 项、响应上限 16 KiB，模型输出预算 1024 tokens。超限整答拒答。网络和服务异常向调用方传播。
+4. 只从同一份快照查表，按首次出现顺序去重 (n, unit)。先核验全部再拼接，每项渲染为原文紧跟 [n]，用换行分隔。同一片段允许多条引用。不重新检索、不调用 embedding 猜测、不返回部分答案。
+5. Citation 含 n、chunk_id、document_id、source、page、quote、chunk_range、answer_range 和 char_range。前两个 range 分别覆盖片段中的逐字原文和答案中的服务端编号。使用 Python Unicode 码点、从零开始的左闭右开区间。原文件 char_range 暂为 None，切块会改变空白和重叠区域。前端按 answer_range 渲染链接，其他内容一律纯文本，禁止解析原文中的链接或 HTML。
+6. Answer 含 text、citations 和 status。extracted 表示原文绑定成功，unverified 表示兼容模式自由回答。no_evidence 表示无可用资料或模型弃答，invalid_evidence 表示输出非法、截断或模型拒绝。两种失败状态都只返回固定文本和空引用。告警不包含正文、问题、模型输出或内部 ID。
 
-- [ ] `Answer` 含 `text` 与 `citations: list[Citation]`
-- [ ] prompt 要求模型使用 `[n]`，n 从 1 开始，对应资料编号
-- [ ] 解析模型输出中的 `[n]`，非法编号丢掉，不抛给用户当链接
-- [ ] 没有任何资料时：text 说明未找到，`citations == []`
-- [ ] 单测不打 LLM：给定 fake 模型输出 `根据[1]需要医院证明`，解析出 chunk 0
+## 显式兼容模式
 
-## Files
+AnswerGenerator 的 mode="compatible" 接受自然语言。parse_citation_numbers 解析 ASCII 正整数 [n]（最多 9 位，无前导零），按首次出现去重。bind_citations 忽略越界编号并绑定前 200 个字符作预览。输出清除无效数字引用，不重排合法编号，保留无引用回答并标为 unverified。自由文本不可用作已验证证据。
 
-- Modify: `src/rag/types.py`
-- Modify: `src/rag/generate/prompt.py`
-- Modify: `src/rag/generate/answer.py`
-- Create: `src/rag/generate/citations.py`
-- Modify: `src/rag/qa.py` — 返回 `Answer` 而不是 `str`
-- Create: `tests/generate/test_citations.py`
-- Modify: `tests/generate/test_prompt.py`
+## 验收条件
 
-## Interfaces
+- [x] 重复片段、同句多次出现、跨段乱序、Unicode、原文自带编号都能按范围精确回读。200 字后的证据可定位。
+- [x] 注入伪造字段、错号、超限、非法 JSON、截断、拒绝及混合有效与无效项均不泄露部分结果。
+- [x] 兼容模式可解析“根据[1]需要医院证明”，无引文仍可返回。错误模式配置不能绕开严格模式。
+- [x] PostgreSQL 双用户测试验证另一用户的精确命中不会出现在提示、答案或引用中。空检索零模型调用。
+- [x] 离线测试、独立评审和双语迁移说明完成。原文一致性不代表问题相关性、上下文完整性或政策时效。
 
-```python
-@dataclass(frozen=True)
-class Citation:
-    n: int                                     # 1-based
-    chunk_id: str
-    document_id: str
-    source: str
-    page: int | None
-    quote: str                                 # chunk.content 全文或截断到 200 字
-    char_range: tuple[int, int] | None = None  # 本步一律 None；未来接 span-level 高亮
+## 交付
 
-@dataclass(frozen=True)
-class Answer:
-    text: str
-    citations: list[Citation]
-
-def parse_citation_numbers(text: str) -> list[int]:
-    """Unique [n] in order of first appearance. Ignore n<1."""
-
-def bind_citations(text: str, chunks: list[ChunkHit]) -> list[Citation]:
-    """Keep n that satisfy 1 <= n <= len(chunks)."""
-```
-
-> **`char_range` 为什么本步就留字段**：企业级 RAG（Perplexity / Poe）已经做**字符 offset 级** citation——前端能在原文里精确高亮那一句。本步实现只做「文档级」（`quote` 是 chunk 前 200 字），但**字段现在就在 dataclass 里**，未来接入时不用改 `Citation` 结构 / API schema / 前端契约。零成本预留。
->
-> 未来实现路径（不在本步）：Step 11 PDF parser 得到每段文字的 `char_range` → 存 `chunks.extra_metadata['content_offset']` → 生成 `Citation` 时 lookup。
-
-`AnswerGenerator.generate` 改为返回 `Answer`。
-
-## Prompt 追加规则
-
-在资料列表后加：
-
-```text
-引用规则：
-- 使用 [1]、[2] 表示依据上面的资料编号。
-- 不要使用资料列表里不存在的编号。
-- 不要编造资料。
-```
-
-资料编号必须与列表顺序一致：第一条资料是 `[1]`，即 `chunks[0]`。
-
-## 解析
-
-正则：`\[(\d+)\]`
-
-例：
-
-```python
-text = "病假需医院证明[1]。食堂规定与此无关。"
-chunks = [hit_hospital, hit_canteen]
-cites = bind_citations(text, chunks)
-assert cites[0].chunk_id == hit_hospital.chunk_id
-assert cites[0].n == 1
-```
-
-`[99]` 在只有 2 条资料时应被忽略。
-
-模型若完全不输出引用，但确实用了资料：第一期**不强制失败**。`citations` 可以为空。可在 README 里记为已知限制。不要写复杂的事后向量对齐。
-
-## qa.py
-
-```python
-async def ask(...) -> Answer:
-    hits = await retriever.retrieve(req)
-    return await generator.generate(question, hits)
-```
-
-所有原先期望 `str` 的测试改为 `answer.text`。
-
-## 空检索
-
-`hits == []`：
-
-- 不调用「假装有资料」的 prompt 列表，或调用但资料区写「（无）」
-- 仍可调用 LLM，或直接返回固定中文：`未在资料中找到相关内容。`
-- 推荐**不调用 LLM**，节省费用且行为稳定：
-
-```python
-if not chunks:
-    return Answer(text="未在资料中找到相关内容。", citations=[])
-```
-
-单测这条，不需要 fake LLM。
-
-## 常见坑
-
-- 用 `chunk_id` 的 UUID 当引用标记：prompt 又长又容易抄错。用短数字。
-- 引用 `[1]` 却绑定 `chunks[1]`（0-base 错位）。
-- 把 citations 做成字符串拼在答案末尾而不可解析。必须结构化 `list[Citation]`。
-
-## Commit
-
-```bash
-git commit -m "$(cat <<'EOF'
-Return structured citations from generated answers.
-
-EOF
-)"
-```
-
-## 下一步
-
-[09-graph.md](./09-graph.md)：多轮改写 + LangGraph 编排。
+提交信息 `Return structured citations from generated answers.`。下一步 [多轮编排](09-graph.md) 继承 Answer 契约。

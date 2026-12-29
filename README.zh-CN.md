@@ -58,6 +58,38 @@ retriever = RetrieveService(lexical, vector, reranker=ranker)
 
 离线测试用 `uv run --extra dev pytest tests/retrieve/test_rerank.py tests/retrieve/test_service.py`。下载并验证真实模型用 `uv run --extra dev --extra rerank pytest tests/retrieve/test_rerank.py --runslow -k real`。参见[研究记录](docs/research/)。
 
+## 带引用的问答
+
+已有部署需先运行 `uv run alembic upgrade head`，再发布新查询。迁移 `0003` 增加可空的 `documents.deleted_at`。启用软删标记前须下线旧版读取进程。回滚旧代码可能重新暴露已删除内容，有软删记录时迁移会阻止删列。
+
+`ask` 和 `AnswerGenerator.generate` 现在返回 `Answer`。原有调用方从 `answer.text` 读取文本，同时检查 `answer.status` 和 `answer.citations`。默认严格模式需要支持 JSON Schema 结构化输出的模型。
+
+```python
+from rag.generate.answer import AnswerGenerator
+from rag.qa import ask
+
+# client 是 AsyncOpenAI 实例，retriever 使用当前请求的数据库会话。
+answer = await ask(
+    "病假是否需要证明？",
+    user_id=authenticated_user_id,
+    retriever=retriever,
+    generator=AnswerGenerator(client),
+)
+for citation in answer.citations:
+    print(citation.n, citation.source, citation.page, citation.quote)
+```
+
+| 状态 | 调用方可展示的内容 |
+| --- | --- |
+| `extracted` | 逐字原文与编号，例如“病假无需证明。[1]”。模型只选句段。 |
+| `no_evidence` | 无可用资料或模型弃答。空检索不会调用生成模型。 |
+| `invalid_evidence` | 任一选择无效、输出截断或模型拒绝时整答拒答。网络异常仍向上传播。 |
+| `unverified` | 仅显式使用 `AnswerGenerator(client, mode="compatible")` 才允许自由回答，可能没有引用。 |
+
+同一片段可能多次被引用。用 `answer_range` 定位服务端生成的编号，用 `chunk_range` 回读授权片段中的原文。区间按 Unicode 码点从零计数，含左端、不含右端。原文件偏移 `char_range` 暂为空。仅以纯文本展示内容，禁止把原文自带的编号或 HTML 当作链接。引用能证明原文出处，模型仍可能遗漏例外条款或选错句段。
+
+[引用规格](docs/spec/08-citations.md) · [研究与验证方法](docs/research/extractive-citations.md) · [数据库集成测试](tests/generate/test_citation_acl.py)
+
 <details>
 <summary>配置本地 PostgreSQL 开发环境</summary>
 

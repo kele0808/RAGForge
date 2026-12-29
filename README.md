@@ -58,6 +58,38 @@ The first request with at least two candidates loads the model. Pre-cache truste
 
 Run offline ranking tests with `uv run --extra dev pytest tests/retrieve/test_rerank.py tests/retrieve/test_service.py`. To download and test the real model, run `uv run --extra dev --extra rerank pytest tests/retrieve/test_rerank.py --runslow -k real`. See the [research notes](docs/research/).
 
+## Answers with citations
+
+Existing deployments must run `uv run alembic upgrade head` before deploying the updated queries. Revision `0003` adds a nullable `documents.deleted_at`. Retire old readers before setting deletion timestamps. Rolling back to older readers could expose deleted content. The downgrade refuses to drop the column while deletion timestamps exist.
+
+`ask` and `AnswerGenerator.generate` now return an `Answer`. Migrate string consumers to `answer.text` and check `answer.status` and `answer.citations`. Strict mode requires a model supporting structured JSON Schema output.
+
+```python
+from rag.generate.answer import AnswerGenerator
+from rag.qa import ask
+
+# Supply an AsyncOpenAI client and a request-scoped retrieval service.
+answer = await ask(
+    "Does sick leave require a certificate?",
+    user_id=authenticated_user_id,
+    retriever=retriever,
+    generator=AnswerGenerator(client),
+)
+for citation in answer.citations:
+    print(citation.n, citation.source, citation.page, citation.quote)
+```
+
+| Status | Meaning |
+| --- | --- |
+| `extracted` | The model selected passages. The service rendered verbatim text and numbered markers. |
+| `no_evidence` | No usable evidence or the model abstained. Empty retrieval skips generation. |
+| `invalid_evidence` | An invalid selection, truncation or provider refusal rejects the whole answer. Transport errors propagate. |
+| `unverified` | Only `AnswerGenerator(client, mode="compatible")` allows free text and potentially missing citations. |
+
+A chunk can appear more than once. Use `answer_range` for trusted markers and `chunk_range` to recover the quotation. Both are zero-based, half-open Unicode code-point offsets. Original file offsets (`char_range`) remain unset. Render content as plain text. Never interpret embedded HTML or numbers in the source as links. Exact provenance does not guarantee relevance or coverage of exceptions.
+
+[Citation contract](docs/spec/08-citations.md) · [Research notes](docs/research/extractive-citations.md) · [Database integration test](tests/generate/test_citation_acl.py)
+
 <details>
 <summary>Set up PostgreSQL for development</summary>
 

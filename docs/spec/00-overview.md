@@ -80,7 +80,8 @@ class RetrieveService:
 
 class Answer:
     text: str
-    citations: list[ChunkHit]
+    citations: list[Citation]
+    status: AnswerStatus
 ```
 
 第 4 步可以暂时没有 `user_id`；第 6 步必须有。
