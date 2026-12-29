@@ -168,3 +168,15 @@ Set `OPENAI_API_KEY` in `.env` for live embeddings. The [test fixtures](tests/co
 </details>
 
 [Design and roadmap](docs/spec/README.md) · [Retrieval tests](tests/retrieve/) · [MIT license](LICENSE)
+
+## Retrieval evaluation
+
+Use a migrated PostgreSQL development database with TEMP privileges. The default run uses local character vectors, full-text search and RRF without model credentials.
+
+```bash
+uv run --locked python scripts/evaluate.py --out reports/eval.csv
+```
+
+Each run evaluates 24 questions over 120 passages from the [Chinese XQuAD subset](fixtures/NOTICE.md) in temporary tables, rolls back and appends one row. Supply matching `--golden` and `--corpus` files to change datasets. Compare the [offline baseline](reports/baseline.csv) only across compatible inputs and settings. Hit measures any match, Recall measures the fraction of labeled passages retrieved and MRR measures first-match rank.
+
+**Use `--openai` only with authorization to send all passages and queries to the configured OpenAI endpoint (including OPENAI_BASE_URL overrides) and incur embedding charges on every run.** Independently enable `--rerank` with `uv sync --extra rerank` and a cached model. Check fallback_count for missing weights or timeouts. The default proxy cannot establish production quality. See the [contract](docs/spec/12-eval.md) and [limitations](docs/research/retrieval-evaluation.md).

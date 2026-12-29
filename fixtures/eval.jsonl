@@ -1,0 +1,24 @@
+{"question": "黑豹队的防守丢了多少分？", "expected_chunk_ids": ["xquad-zh-000"], "notes": "56beb4343aeaaa14008c925b"}
+{"question": "谁的到来给了原维京定居者一个共同的身份？", "expected_chunk_ids": ["xquad-zh-010"], "notes": "56dde1d966d3e219004dad8d"}
+{"question": "理论计算科学的哪个分支是研究计算问题按难度进行分类及其关系类别的？", "expected_chunk_ids": ["xquad-zh-020"], "notes": "56e16182e3433e1400422e28"}
+{"question": "路德的著作什么时候传播到的法国、英格兰和意大利？", "expected_chunk_ids": ["xquad-zh-030"], "notes": "56f8094aa6d7ea1400e17391"}
+{"question": "BSkyB的标清广播兼容什么？", "expected_chunk_ids": ["xquad-zh-040"], "notes": "570966e0200fba1400367f4f"}
+{"question": "法国的哪一项公文废止了新教?", "expected_chunk_ids": ["xquad-zh-050"], "notes": "57107d73b654c5140001f91d"}
+{"question": "卡尔·威尔海姆·舍勒于何时发现氧气?", "expected_chunk_ids": ["xquad-zh-060"], "notes": "571c8539dd7acb1400e4c0e2"}
+{"question": "希曼斯建立的委员会的领导者是谁?", "expected_chunk_ids": ["xquad-zh-070"], "notes": "5725c604271a42140099d185"}
+{"question": "在英语里哪个名字也被用来表示亚马逊雨林？", "expected_chunk_ids": ["xquad-zh-080"], "notes": "5725b81b271a42140099d097"}
+{"question": "弗雷斯诺西侧的另一个名字是什么？", "expected_chunk_ids": ["xquad-zh-090"], "notes": "5725edfe38643c19005ace9f"}
+{"question": "何为黑死病的最初起因？", "expected_chunk_ids": ["xquad-zh-100"], "notes": "57264b3edd62a815002e80aa"}
+{"question": "纽卡斯尔的最早有记录的移民地是什么？", "expected_chunk_ids": ["xquad-zh-110"], "notes": "5726660d5951b619008f71b1"}
+{"question": "2000年，美国广播公司开始了一项专注于什么的互联网活动？", "expected_chunk_ids": ["xquad-zh-120"], "notes": "572734af708984140094dae3"}
+{"question": "谁在英国监管一名药房技术员?", "expected_chunk_ids": ["xquad-zh-130"], "notes": "5726da89dd62a815002e92b2"}
+{"question": "彼得卢大屠杀之后，哪个诗人写了《暴政的假面游行》?", "expected_chunk_ids": ["xquad-zh-140"], "notes": "5727213c708984140094da35"}
+{"question": "德国的私立中学叫什么?", "expected_chunk_ids": ["xquad-zh-150"], "notes": "57274b35f1498d1400e8f5d4"}
+{"question": "哪个佛罗里达城市的人口最多?", "expected_chunk_ids": ["xquad-zh-160"], "notes": "5727c94bff5b5019007d954a"}
+{"question": "神秘博士多久独自旅行一次？", "expected_chunk_ids": ["xquad-zh-170"], "notes": "5727f3193acd2414000df0a5"}
+{"question": "忽必烈王朝何时耗尽了钱财？", "expected_chunk_ids": ["xquad-zh-180"], "notes": "57286dfa2ca10214002da332"}
+{"question": "IPCC 现任主席是谁？", "expected_chunk_ids": ["xquad-zh-190"], "notes": "57293bc91d0469140077919b"}
+{"question": "除了1之外，素数可被什么唯一整除？", "expected_chunk_ids": ["xquad-zh-200"], "notes": "57296d571d04691400779413"}
+{"question": "根据《1978年苏格兰法令》的条款，民选议会将在何处建立？", "expected_chunk_ids": ["xquad-zh-210"], "notes": "572fadcbb2c2fd1400568329"}
+{"question": "弗里德里希•拉采尔出生于哪里？", "expected_chunk_ids": ["xquad-zh-220"], "notes": "573088da069b53140083216b"}
+{"question": "七年战争跨越的时间是从什么时候到什么时候？", "expected_chunk_ids": ["xquad-zh-230"], "notes": "5733d4c8d058e614000b6353"}

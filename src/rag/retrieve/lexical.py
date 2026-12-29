@@ -10,7 +10,8 @@ from rag.types import ChunkHit
 
 
 class LexicalSearcher:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, *, stable_ties: bool = False) -> None:
+        self.stable_ties = stable_ties
         self.session = session
 
     async def search(
@@ -38,6 +39,9 @@ class LexicalSearcher:
             .order_by(rank.desc())
             .limit(top_k)
         )
+        # Only offline exact scans need this tie-break. Keep ANN index ordering intact.
+        if self.stable_ties:
+            stmt = stmt.order_by(Chunk.id)
         rows = (await self.session.execute(stmt)).all()
         return [
             ChunkHit(

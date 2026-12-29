@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from threading import BoundedSemaphore, Lock
 from typing import Protocol
 
@@ -23,6 +23,13 @@ class Searcher(Protocol):
     ) -> list[ChunkHit]: ...
 
 
+@dataclass
+class RetrievalTrace:
+    """One caller-owned record per retrieval. Never retain queries or passages."""
+
+    fallback_reason: str | None = None
+
+
 class _RerankPool:
     """A process-wide limit shared by request-scoped retrieval services."""
 
@@ -33,9 +40,15 @@ class _RerankPool:
         )
 
     async def run(
-        self, ranker: Reranker, query: str, hits: list[ChunkHit]
+        self,
+        ranker: Reranker,
+        query: str,
+        hits: list[ChunkHit],
+        trace: RetrievalTrace | None = None,
     ) -> list[ChunkHit]:
         if not self._slots.acquire(blocking=False):
+            if trace is not None:
+                trace.fallback_reason = "capacity"
             logger.warning("Rerank capacity exhausted, falling back to RRF")
             return hits
         try:
@@ -69,7 +82,7 @@ class RetrieveService:
         self,
         lexical: Searcher,
         vector: Searcher,
-        reranker: Reranker,
+        reranker: Reranker | None,
         rrf_k: int = 60,
     ) -> None:
         self.lexical = lexical
@@ -78,8 +91,14 @@ class RetrieveService:
         self.rrf_k = rrf_k
 
     async def retrieve(
-        self, req: RetrieveRequest, *, recall_k: int = 50
+        self,
+        req: RetrieveRequest,
+        *,
+        recall_k: int = 50,
+        trace: RetrievalTrace | None = None,
     ) -> list[ChunkHit]:
+        if trace is not None:
+            trace.fallback_reason = None
         if not req.user_id.strip():
             raise ValueError("user_id is required")
         if req.top_k <= 0 or recall_k <= 0:
@@ -113,12 +132,16 @@ class RetrieveService:
             top_k=min(recall_k, settings.rerank_candidates),
         )
         fused = [replace(by_id[cid], score=score) for cid, score in fused_ids]
-        if len(fused) < 2:
-            return fused
+        if len(fused) < 2 or self.reranker is None:
+            return fused[: req.top_k]
 
         try:
-            ranked = await _rerank_pool().run(self.reranker, req.query, fused)
+            ranked = await _rerank_pool().run(self.reranker, req.query, fused, trace)
         except Exception as exc:  # noqa: BLE001 - any optional backend may fail
+            if trace is not None:
+                trace.fallback_reason = (
+                    "timeout" if isinstance(exc, TimeoutError) else "error"
+                )
             # Backend messages can contain private query or passage text.
             logger.warning(
                 "Rerank failed (%s), falling back to RRF", type(exc).__name__

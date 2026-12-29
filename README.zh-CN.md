@@ -168,3 +168,15 @@ uv run alembic upgrade head
 </details>
 
 [设计与路线图](docs/spec/README.md) · [检索测试](tests/retrieve/) · [MIT 许可](LICENSE)
+
+## 检索评测
+
+在已完成迁移、有 TEMP 权限的 PostgreSQL 开发库运行。默认只使用本地字符向量、全文检索和 RRF，无需模型密钥。
+
+```bash
+uv run --locked python scripts/evaluate.py --out reports/eval.csv
+```
+
+默认取 [XQuAD 中文子集](fixtures/NOTICE.md) 的 24 题、120 段，在会话临时表中运行，结束回滚。用 `--golden` 和 `--corpus` 指定自己的配对文件。每次追加一行，[基线](reports/baseline.csv) 供对照。Hit 表示命中任意正例，Recall 表示覆盖的标注比例，MRR 衡量首个正例的排名。对比时核对数据摘要、模型、候选预算和回退次数。
+
+**仅当允许外发且接受费用时使用 `--openai`**。该选项会将全部评测正文和问题发送到配置的 OpenAI 服务（会读取 OPENAI_BASE_URL），每次重跑都会重新向量化。可独立添加 `--rerank`，需安装 `uv sync --extra rerank` 并事先缓存模型。模型缺失或超时会降级，查看 fallback_count。默认基线仅用于离线回归。详见[评测规范](docs/spec/12-eval.md)和[研究局限](docs/research/retrieval-evaluation.md)。

@@ -151,3 +151,25 @@ async def test_recall_failure_drains_sibling_before_session_cleanup():
     with pytest.raises(PermissionError):
         await svc.retrieve(REQUEST)
     assert cleaned.is_set()
+
+
+@pytest.mark.parametrize("reason", ["error", "timeout", "capacity", None])
+async def test_request_scoped_fallback(monkeypatch, reason):
+    trace = service_module.RetrievalTrace()
+    ranker = Mock()
+    ranker.rerank.return_value = [FIRST, SECOND]
+    if reason == "capacity":
+        monkeypatch.setattr(settings, "rerank_max_concurrency", 1)
+        assert service_module._rerank_pool()._slots.acquire(blocking=False)
+    elif reason:
+        ranker.rerank.side_effect = TimeoutError if reason == "timeout" else ValueError
+    await service(ranker).retrieve(REQUEST, trace=trace)
+    assert trace.fallback_reason == reason
+    assert service_module.RetrievalTrace().fallback_reason is None
+
+
+async def test_explicitly_disabled_reranking_preserves_rrf_and_limit():
+    trace = service_module.RetrievalTrace()
+    hits = await service(None).retrieve(REQUEST, trace=trace)
+    assert [hit.chunk_id for hit in hits] == ["1"]
+    assert trace.fallback_reason is None

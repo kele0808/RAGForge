@@ -8,3 +8,5 @@ __pycache__/
 dist/
 *.egg-info/
 .DS_Store
+reports/*.csv
+!reports/baseline.csv

@@ -1,17 +1,29 @@
 from __future__ import annotations
 
+from typing import Protocol
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from rag.ingest.embedder import Embedder
 from rag.models.chunk import Chunk
 from rag.models.document import Document
 from rag.retrieve.acl import visible_clause
 from rag.types import ChunkHit
 
 
+class QueryEncoder(Protocol):
+    async def embed_text(self, texts: list[str]) -> list[list[float]]: ...
+
+
 class VectorSearcher:
-    def __init__(self, session: AsyncSession, embedder: Embedder) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        embedder: QueryEncoder,
+        *,
+        stable_ties: bool = False,
+    ) -> None:
+        self.stable_ties = stable_ties
         self.session = session
         self.embedder = embedder
 
@@ -39,6 +51,9 @@ class VectorSearcher:
             .limit(top_k)
         )
 
+        # Only offline exact scans need this tie-break. Keep ANN index ordering intact.
+        if self.stable_ties:
+            stmt = stmt.order_by(Chunk.id)
         rows = (await self.session.execute(stmt)).all()
 
         return [
