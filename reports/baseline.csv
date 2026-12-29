@@ -1,0 +1,2 @@
+timestamp,git_sha,dataset_sha256,embedding_model,rerank_model,rerank_candidates,recall_k,top_k,n_questions,n_passages,hit_at_1,hit_at_5,hit_at_10,recall_at_1,recall_at_5,recall_at_10,mrr_at_10,fallback_count
+2026-12-29T11:40:54+00:00,b11c2305716cc1982f15f06f5a3bed9d9c018961,d465168bd71a39ed628441950ad479903755308e282f650c09c83dc9d3199c6d,char-1-2-blake2b-v1,disabled,50,50,10,24,120,0.6666666666666666,0.875,0.9583333333333334,0.6666666666666666,0.875,0.9583333333333334,0.7611111111111111,0
