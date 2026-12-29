@@ -1,14 +1,16 @@
 from __future__ import annotations
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from rag.ingest.embedder import Embedder
 from rag.models.chunk import Chunk
 from rag.models.document import Document
 from rag.retrieve.acl import visible_clause
 from rag.types import ChunkHit
 
-class VectorSearcher:
 
+class VectorSearcher:
     def __init__(self, session: AsyncSession, embedder: Embedder) -> None:
         self.session = session
         self.embedder = embedder
@@ -18,6 +20,7 @@ class VectorSearcher:
             return []
         if not query.strip():
             raise ValueError("Query must not be empty")
+        visibility = visible_clause(user_id)
         vectors = await self.embedder.embed_text([query])
         qvec = vectors[0]
         distance = Chunk.embedding.cosine_distance(qvec)
@@ -31,8 +34,7 @@ class VectorSearcher:
                 (1 - distance).label("score"),
             )
             .join(Document, Document.id == Chunk.document_id)
-            .where(Document.status == "ready")
-            .where(visible_clause(user_id))
+            .where(visibility)
             .order_by(distance)
             .limit(top_k)
         )

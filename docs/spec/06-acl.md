@@ -22,13 +22,13 @@
 ## 完成标准
 
 - [ ] `RetrieveRequest.user_id` 为必填
-- [ ] lexical / vector 都调用 `visible_clause`，不各自写死 `owner_id`
-- [ ] `visible_clause` 里**同时挡** `documents.deleted_at IS NULL`（Step 2 已加该列；未来 `DELETE /documents/:id` 是软删）
-- [ ] `visible_clause` 里同时挡 `documents.status = 'ready'`（原来散在各 searcher，本步收拢到 `visible_clause` 一处）
+- [x] lexical / vector 都调用 `visible_clause`，不各自写死 `owner_id`
+- [x] `visible_clause` 里**同时挡** `documents.deleted_at IS NULL`（Step 8 复核时通过迁移 0003 补齐该列；未来 `DELETE /documents/:id` 是软删）
+- [x] `visible_clause` 里同时挡 `documents.status = 'ready'`（原来散在各 searcher，本步收拢到 `visible_clause` 一处）
 - [ ] 用户 A 的 query 不能返回用户 B 的 chunk，即使向量更近
 - [ ] 没有 `user_id` 的旧 `search(query)` 对外接口删除或变成 private
 - [ ] 测试覆盖：两用户两篇文档，交叉查询为空或仅自己的
-- [ ] 测试覆盖：软删的文档（`deleted_at IS NOT NULL`）即使 owner 也搜不到
+- [x] 测试覆盖：软删的文档（`deleted_at IS NOT NULL`）即使 owner 也搜不到
 
 ## Files
 
