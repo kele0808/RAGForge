@@ -57,3 +57,46 @@ async def test_one_lookup_keeps_rank_then_source_order_and_rechecks_visibility(
         .values(deleted_at=None, owner_id="bob")
     )
     assert await reader.expand(seeds, user_id="alice") == []
+
+
+async def test_preexisting_hard_cut_cannot_make_shorter_identifier_citable(db_session):
+    repo = Repository(db_session)
+    doc = await repo.create_document(
+        owner_id="a",
+        source="legacy",
+        chunks=[
+            NewChunk("文" * 793 + "ADX-157", 0, [1.0] * 1536, 1, 0, 0, "structure-v1"),
+            NewChunk("0退款", 1, [1.0] * 1536, 1, 1, 800, "structure-v1"),
+            NewChunk("ADX-157 真正的编号", 2, [1.0] * 1536, 1, 2, 900, "structure-v1"),
+        ],
+    )
+    rows = await repo.get_chunks_by_document(doc)
+    seeds = [ChunkHit(str(r.id), str(doc), r.content, "legacy", 1, 1) for r in rows]
+    groups = await ContextReader(db_session).expand(
+        seeds, user_id="a", verify_identifiers=True
+    )
+    assert [c.content for group in groups for c in group] == [
+        "0退款",
+        "ADX-157 真正的编号",
+    ]
+
+
+async def test_ambiguous_legacy_boundary_fails_closed_without_query_error(db_session):
+    repo = Repository(db_session)
+    doc = await repo.create_document(
+        owner_id="a",
+        source="legacy",
+        chunks=[
+            NewChunk("文" * 793 + "ADX-157", 0, [1.0] * 1536),
+            NewChunk("1", 1, [1.0] * 1536),
+            NewChunk("2", 1, [1.0] * 1536),
+        ],
+    )
+    row = (await repo.get_chunks_by_document(doc))[0]
+    seed = ChunkHit(str(row.id), str(doc), row.content, "legacy", None, 1)
+    assert (
+        await ContextReader(db_session).expand(
+            [seed], user_id="a", verify_identifiers=True
+        )
+        == []
+    )

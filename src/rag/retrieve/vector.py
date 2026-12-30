@@ -4,10 +4,13 @@ from typing import Protocol
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
+from rag.ingest.embedder import InvalidEmbeddingError
 from rag.models.chunk import Chunk
 from rag.models.document import Document
 from rag.retrieve.acl import visible_clause
+from rag.retrieve.planning import Route
 from rag.types import ChunkHit
 
 
@@ -30,11 +33,26 @@ class VectorSearcher:
     async def search(self, query: str, *, user_id: str, top_k: int) -> list[ChunkHit]:
         if top_k <= 0:
             return []
-        if not query.strip():
+        return (await self.search_many((Route(query, top_k),), user_id=user_id))[0]
+
+    async def search_many(
+        self, routes: tuple[Route, ...], *, user_id: str
+    ) -> list[list[ChunkHit]]:
+        """Batch paid inputs, then execute the vector scans on one session serially."""
+        if any(not route.text.strip() for route in routes):
             raise ValueError("Query must not be empty")
         visibility = visible_clause(user_id)
-        vectors = await self.embedder.embed_text([query])
-        qvec = vectors[0]
+        vectors = await self.embedder.embed_text([route.text for route in routes])
+        if len(vectors) != len(routes):
+            raise InvalidEmbeddingError("Expected one vector per query route")
+        return [
+            await self._nearest(vector, visibility, route.limit)
+            for route, vector in zip(routes, vectors, strict=True)
+        ]
+
+    async def _nearest(
+        self, qvec: list[float], visibility: ColumnElement[bool], top_k: int
+    ) -> list[ChunkHit]:
         distance = Chunk.embedding.cosine_distance(qvec)
         stmt = (
             select(

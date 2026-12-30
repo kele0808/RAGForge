@@ -54,7 +54,7 @@ ranker = CrossEncoderReranker(settings.rerank_model)
 retriever = RetrieveService(lexical, vector, reranker=ranker)
 ```
 
-首次有至少两条候选时才加载模型。建议预先缓存可信权重，或用 `RERANK_MODEL` 指向本地模型目录。冷启动计入 `RERANK_TIMEOUT_SECONDS`（默认 2 秒）。每进程最多同时运行 `RERANK_MAX_CONCURRENCY` 个任务（默认 2 个）。满载、超时或模型报错时记录告警，返回 RRF 分数与顺序。超时只结束等待，运行中的线程会继续占位，永久卡住时可能需要重启进程。
+首次有至少两条候选时才加载模型。建议预先缓存可信权重，或用 `RERANK_MODEL` 指向本地模型目录。冷启动计入 `RERANK_TIMEOUT_SECONDS`（默认 2 秒）。每进程最多同时运行 `RERANK_MAX_CONCURRENCY` 个任务（默认 2 个）。满载、超时或模型报错时记录告警，保留 RRF 分数并继续执行编号覆盖排序。超时只结束等待，运行中的线程会继续占位，永久卡住时可能需要重启进程。
 
 离线测试用 `uv run --extra dev pytest tests/retrieve/test_rerank.py tests/retrieve/test_service.py`。下载并验证真实模型用 `uv run --extra dev --extra rerank pytest tests/retrieve/test_rerank.py --runslow -k real`。参见[研究记录](docs/research/)。
 
@@ -196,3 +196,13 @@ SEMANTIC_CHUNKING=true uv run --locked python scripts/evaluate_context.py
 ```
 
 以上命令仅用离线字符向量。参见[配对实验和上线缺口](docs/research/evidence-pipeline.md)。
+
+## 多轮分路和编号校验
+
+部署前运行 `uv run alembic upgrade head`。迁移 0006 添加版本化 SQL 提取函数，0007 在 public.chunks 上并发构建 GIN 表达式索引，已有数据无需重新向量化。需预留索引空间与构建 I/O。若建索引中断，先检查 alembic_version、pg_stat_progress_create_index、pg_index.indisvalid 和 pg_get_indexdef。仅当版本仍为 0006、无构建任务且确认同名索引是本次遗留时，由数据库管理员在事务外执行 `DROP INDEX CONCURRENTLY public.ix_chunks_identifiers_v1`，再重跑迁移。回滚时先下线依赖该函数的代码。
+
+有明确历史依赖时，检索器将当前问句及拼接问句合批向量化，按两份输入计费。各分支共享词法和向量各 50 条的默认候选预算，最终只对组合问句精排一次。当前问句中的完整编号优先，未出现时继承选中的用户历史。最多两个额外编号探测。编号格式为 ASCII 字母、连字符、数字，保留前导零，忽略字母大小写。最终次序会为目标编号保留位置，不能按 score 重新排序。
+
+严格模式要求预算内证据和所选引文均覆盖全部编号。缺少可见证据返回 no_evidence，部分引用返回 invalid_evidence。编号出现不能证明对应关系、结论或时效正确。普通 /retrieve 仅提供候选。历史截断的编号无法自动恢复，应从原文件重建受影响文档。
+
+运行 `uv run --locked python scripts/evaluate_query_views.py` 进行离线对照。参见 [Step 14 规范](docs/spec/14-query-planning.md) 和 [研究、实验与局限](docs/research/query-planning.md)。

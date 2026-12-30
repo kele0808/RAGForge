@@ -36,7 +36,7 @@ async def test_retrieve_again_after_document_is_withdrawn(db_session):
             chunks=[NewChunk(f"policy for {owner}", 0, vector)],
         )
     embedder = AsyncMock()
-    embedder.embed_text.return_value = [vector]
+    embedder.embed_text.side_effect = [[vector], [vector, vector]]
     service = RetrieveService(
         LexicalSearcher(db_session),
         VectorSearcher(db_session, embedder),
@@ -67,4 +67,22 @@ async def test_retrieve_again_after_document_is_withdrawn(db_session):
     )
     assert followup.status == "no_evidence" and not followup.citations
     assert embedder.embed_text.await_count == 2
+    embedder.embed_text.assert_awaited_with(["再说一次呢", "policy\n再说一次呢"])
     assert client.chat.completions.create.await_count == 1
+
+
+async def test_compatible_mode_rechecks_acl_without_strict_identifier_gate():
+    reader = AsyncMock()
+    reader.expand.return_value = []
+    retriever = AsyncMock()
+    retriever.retrieve.return_value = []
+    await run_rag(
+        user_id="alice",
+        question="ADX-157",
+        retriever=retriever,
+        context_reader=reader,
+        generator=AnswerGenerator(_model("未找到"), mode="compatible"),
+    )
+    reader.expand.assert_awaited_once_with(
+        [], user_id="alice", verify_identifiers=False
+    )

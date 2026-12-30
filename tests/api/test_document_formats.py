@@ -188,3 +188,47 @@ async def test_chat_expands_ranked_child_and_rebinds_original_offsets(
     after = await client.post("/chat", json={"question": "例外条件"})
     assert after.json()["status"] == "no_evidence"
     assert model.chat.completions.create.await_count == 1
+
+
+async def test_comparison_requires_both_authorized_tickets(documents):
+    import json
+
+    client, model = documents
+
+    async def upload(key, content, user="alice"):
+        res = await client.post(
+            "/documents",
+            files={"file": ("case.md", content.encode())},
+            headers={"Idempotency-Key": key, "X-Authenticated-User": user},
+        )
+        assert res.status_code == 201
+        return res.json()["document_id"]
+
+    a = await upload("ticket1", "工单ADX-156已完成。")
+    await upload("ticket2", "工单ADX-157待审核。", "bob")
+    await upload("distractor", "ADX-156 和 XYZ-157。")
+    data = {"question": "对比 ADX-156 与 ADX-157"}
+    create = model.chat.completions.create
+    assert (await client.post("/chat", json=data)).json()["status"] == "no_evidence"
+    create.assert_not_called()
+    b = await upload("ticket3", "工单ADX-157待审核。")
+
+    async def select(**kwargs):
+        payload = json.loads(kwargs["messages"][1]["content"])
+        assert payload["required_identifiers"] == ["ADX-156", "ADX-157"]
+        choices = [
+            {"n": p["n"], "unit": p["unit"]}
+            for p in payload["passages"]
+            if p["text"].startswith("工单")
+        ]
+        msg = SimpleNamespace(content=json.dumps({"selections": choices}), refusal=None)
+        return SimpleNamespace(
+            choices=[SimpleNamespace(finish_reason="stop", message=msg)]
+        )
+
+    create.side_effect = select
+    result = (await client.post("/chat", json=data)).json()
+    assert {c["document_id"] for c in result["citations"]} == {a, b}
+    assert (await client.delete("/documents/" + b)).status_code == 204
+    assert (await client.post("/chat", json=data)).json()["status"] == "no_evidence"
+    assert create.await_count == 1

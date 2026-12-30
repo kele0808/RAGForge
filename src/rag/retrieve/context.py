@@ -3,14 +3,43 @@
 from collections import defaultdict
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from rag.identifiers import has_broken_identifier
 from rag.models.chunk import Chunk
 from rag.models.document import Document
 from rag.retrieve.acl import visible_clause
 from rag.types import ChunkHit
+
+
+def _adjacent_edge(direction: int):
+    """Read minimal context at possible legacy hard cuts, never another document."""
+    neighbor = aliased(Chunk)
+    left, right = (neighbor, Chunk) if direction < 0 else (Chunk, neighbor)
+    adjacent = or_(
+        left.section_start + func.length(left.content) == right.section_start,
+        and_(left.section_start.is_(None), func.length(left.content) == 800),
+    )
+    edge = (
+        func.right(neighbor.content, 1)
+        if direction < 0
+        else func.left(neighbor.content, 2)
+    )
+    return (
+        # Empty string means no adjacent edge. NULL means competing rows,
+        # which cannot safely establish the original token boundary.
+        select(case((func.count() > 1, None), else_=func.coalesce(func.min(edge), "")))
+        .where(
+            neighbor.document_id == Chunk.document_id,
+            neighbor.chunk_index == Chunk.chunk_index + direction,
+            neighbor.page.is_not_distinct_from(Chunk.page),
+            adjacent,
+        )
+        .correlate(Chunk)
+        .scalar_subquery()
+    )
 
 
 class ContextReader:
@@ -18,7 +47,7 @@ class ContextReader:
         self.session = session
 
     async def expand(
-        self, hits: list[ChunkHit], *, user_id: str
+        self, hits: list[ChunkHit], *, user_id: str, verify_identifiers: bool = False
     ) -> list[list[ChunkHit]]:
         """One statement rechecks visibility and reads all siblings in source order."""
         visibility = visible_clause(user_id)
@@ -52,6 +81,11 @@ class ContextReader:
             .where(visibility, seed.id.in_([UUID(hit.chunk_id) for hit in hits]))
             .order_by(Chunk.chunk_index, Chunk.id)
         )
+        if verify_identifiers:
+            statement = statement.add_columns(
+                _adjacent_edge(-1).label("before"),
+                _adjacent_edge(1).label("after"),
+            )
         by_seed = defaultdict(list)
         for row in await self.session.execute(statement):
             by_seed[str(row.seed_id)].append(row)
@@ -60,6 +94,15 @@ class ContextReader:
         seen = set()
         for hit in hits:
             if hit.chunk_id in seen or not (rows := by_seed.get(hit.chunk_id)):
+                continue
+            if verify_identifiers and any(
+                row.before is None
+                or row.after is None
+                or has_broken_identifier(row.content, row.before, row.after)
+                for row in rows
+            ):
+                # A split identifier could establish a false target. Drop its
+                # entire parent rather than silently deleting a qualifying clause.
                 continue
             # This is group priority, not a reranker score for unseen siblings.
             group = [

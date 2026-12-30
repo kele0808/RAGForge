@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ConfigDict
 
 from rag.generate.completion import parse_object
+from rag.identifiers import identifiers
 from rag.types import Answer, AnswerStatus, ChunkHit, Citation
 
 logger = logging.getLogger(__name__)
@@ -92,7 +93,13 @@ class EvidenceIndex:
             for (n, unit), span in self._units.items()
         ]
 
-    def resolve(self, raw: str) -> Answer:
+    def covers(self, required: tuple[str, ...]) -> bool:
+        """Only visible units count, excluding metadata and historical turns."""
+        return not required or set(required).issubset(
+            code for span in self._units.values() for code in identifiers(span.quote)
+        )
+
+    def resolve(self, raw: str, *, required: tuple[str, ...] = ()) -> Answer:
         try:
             data = parse_object(raw)
             choices = SelectionResponse.model_validate(data).selections
@@ -103,6 +110,12 @@ class EvidenceIndex:
             return no_evidence()
         keys = dict.fromkeys((item.n, item.unit) for item in choices)
         if len(choices) > MAX_SELECTIONS or not keys.keys() <= self._units.keys():
+            return invalid_evidence()
+
+        # Recheck the actual selection, never the full source or model output.
+        if required and not set(required).issubset(
+            code for key in keys for code in identifiers(self._units[key].quote)
+        ):
             return invalid_evidence()
 
         lines, citations = [], []

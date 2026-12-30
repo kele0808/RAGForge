@@ -52,6 +52,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 11 | [11-parsers.md](./11-parsers.md) | PDF/DOCX 也能进同一套管线 |
 | 12 | [12-eval.md](./12-eval.md) | Recall@k / MRR@k 可复现评测；调参有数据 |
 | 13 | [13-evidence-pipeline.md](./13-evidence-pipeline.md) | 受限改写、有版本的父子切分、语义边界与上下文预算 |
+| 14 | [14-query-planning.md](./14-query-planning.md) | 双路查询、完整编号索引和证据覆盖 |
 
 ## 依赖方向
 

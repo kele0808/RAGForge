@@ -7,10 +7,11 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from threading import BoundedSemaphore, Lock
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from rag.config import settings
 from rag.retrieve.fusion import rrf_fuse
+from rag.retrieve.planning import Route, plan_query, prioritize_targets
 from rag.retrieve.rerank import Reranker
 from rag.types import ChunkHit, RetrieveRequest
 
@@ -23,11 +24,21 @@ class Searcher(Protocol):
     ) -> list[ChunkHit]: ...
 
 
+@runtime_checkable
+class BatchSearcher(Protocol):
+    async def search_many(
+        self, routes: tuple[Route, ...], *, user_id: str
+    ) -> list[list[ChunkHit]]: ...
+
+
 @dataclass
 class RetrievalTrace:
     """One caller-owned record per retrieval. Never retain queries or passages."""
 
     fallback_reason: str | None = None
+    lexical_routes: int = 0
+    vector_routes: int = 0
+    target_count: int = 0
 
 
 class _RerankPool:
@@ -99,22 +110,51 @@ class RetrieveService:
     ) -> list[ChunkHit]:
         if trace is not None:
             trace.fallback_reason = None
+            trace.lexical_routes = trace.vector_routes = trace.target_count = 0
         if not req.user_id.strip():
             raise ValueError("user_id is required")
         if req.top_k <= 0 or recall_k <= 0:
             return []
 
-        async def search(searcher: Searcher) -> list[ChunkHit]:
-            return await searcher.search(req.query, user_id=req.user_id, top_k=recall_k)
+        plan = plan_query(req, recall_k)
+        if trace is not None:
+            trace.lexical_routes = len(plan.lexical)
+            trace.vector_routes = len(plan.vector)
+            trace.target_count = len(plan.targets)
+
+        async def search(
+            searcher: Searcher, routes: tuple[Route, ...]
+        ) -> list[ChunkHit]:
+            if len(routes) > 1 and isinstance(searcher, BatchSearcher):
+                lists = await searcher.search_many(routes, user_id=req.user_id)
+            else:
+                lists = [
+                    await searcher.search(
+                        route.text, user_id=req.user_id, top_k=route.limit
+                    )
+                    for route in routes
+                ]
+            # Collapse variations into a single ballot per modality. An extra
+            # lexical probe must not increase its weight against vector search.
+            if len(lists) == 1:
+                return lists[0]
+            by_id = {h.chunk_id: h for hits in lists for h in hits}
+            order = rrf_fuse(
+                [[h.chunk_id for h in hits] for hits in lists],
+                k=self.rrf_k,
+                top_k=recall_k,
+            )
+            return [by_id[key] for key, _ in order]
 
         # SQLAlchemy forbids concurrent tasks on the same AsyncSession.
         session = getattr(self.lexical, "session", None)
         if session is not None and session is getattr(self.vector, "session", None):
-            lex_hits = await search(self.lexical)
-            vec_hits = await search(self.vector)
+            lex_hits = await search(self.lexical, plan.lexical)
+            vec_hits = await search(self.vector, plan.vector)
         else:
             tasks = [
-                asyncio.create_task(search(s)) for s in (self.lexical, self.vector)
+                asyncio.create_task(search(self.lexical, plan.lexical)),
+                asyncio.create_task(search(self.vector, plan.vector)),
             ]
             try:
                 lex_hits, vec_hits = await asyncio.gather(*tasks)
@@ -129,14 +169,19 @@ class RetrieveService:
         fused_ids = rrf_fuse(
             [[hit.chunk_id for hit in hits] for hits in (lex_hits, vec_hits)],
             k=self.rrf_k,
-            top_k=min(recall_k, settings.rerank_candidates),
+            top_k=len(by_id),
         )
         fused = [replace(by_id[cid], score=score) for cid, score in fused_ids]
+        fused = prioritize_targets(
+            fused, plan.targets, min(recall_k, settings.rerank_candidates)
+        )
         if len(fused) < 2 or self.reranker is None:
-            return fused[: req.top_k]
+            return prioritize_targets(fused, plan.targets, req.top_k)
 
         try:
-            ranked = await _rerank_pool().run(self.reranker, req.query, fused, trace)
+            ranked = await _rerank_pool().run(
+                self.reranker, plan.resolved, fused, trace
+            )
         except Exception as exc:  # noqa: BLE001 - any optional backend may fail
             if trace is not None:
                 trace.fallback_reason = (
@@ -147,4 +192,4 @@ class RetrieveService:
                 "Rerank failed (%s), falling back to RRF", type(exc).__name__
             )
             ranked = fused
-        return ranked[: req.top_k]
+        return prioritize_targets(ranked, plan.targets, req.top_k)

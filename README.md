@@ -54,7 +54,7 @@ ranker = CrossEncoderReranker(settings.rerank_model)
 retriever = RetrieveService(lexical, vector, reranker=ranker)
 ```
 
-The first request with at least two candidates loads the model. Pre-cache trusted weights or set `RERANK_MODEL` to a local model directory. Cold starts count toward `RERANK_TIMEOUT_SECONDS` (2 by default). Each process admits up to `RERANK_MAX_CONCURRENCY` jobs (default 2). Overload, timeout and model errors log a warning and return RRF scores and order. A timeout stops waiting. Running threads retain their slots until completion. A permanently stuck model may require a worker restart.
+The first request with at least two candidates loads the model. Pre-cache trusted weights or set `RERANK_MODEL` to a local model directory. Cold starts count toward `RERANK_TIMEOUT_SECONDS` (2 by default). Each process admits up to `RERANK_MAX_CONCURRENCY` jobs (default 2). Overload, timeout and model errors log a warning and return RRF scores subject to identifier coverage ordering. A timeout stops waiting. Running threads retain their slots until completion. A permanently stuck model may require a worker restart.
 
 Run offline ranking tests with `uv run --extra dev pytest tests/retrieve/test_rerank.py tests/retrieve/test_service.py`. To download and test the real model, run `uv run --extra dev --extra rerank pytest tests/retrieve/test_rerank.py --runslow -k real`. See the [research notes](docs/research/).
 
@@ -190,3 +190,13 @@ Run `uv run alembic upgrade head` before deploying. Migration 0005 adds nullable
 `SEMANTIC_CHUNKING=true` enables additional embedding calls on new uploads. By default, exceeding 128 extra sentence vectors or 16,384 characters selects structural splitting before the extra calls. The experimental cosine distance threshold is 0.35 with at least 200 characters per side. Final child embedding costs also apply.
 
 Run `uv run --locked python scripts/evaluate_context.py` to compare both context policies using offline character vectors. See the [paired results and deployment gaps](docs/research/evidence-pipeline.md).
+
+## Query views and exact identifiers
+
+Run `uv run alembic upgrade head` before deployment. Migration 0006 installs a versioned SQL function. Migration 0007 builds a concurrent GIN expression index on public.chunks without re-embedding existing rows. Budget disk space and I/O for the build. After interruption, inspect alembic_version, pg_stat_progress_create_index, pg_index.indisvalid and pg_get_indexdef. Only if still at 0006, no build is active and the index is confirmed to be an artifact of that migration, have a DBA run `DROP INDEX CONCURRENTLY public.ix_chunks_identifiers_v1` outside a transaction and retry the migration. Stop dependent application code before downgrading.
+
+Follow-ups with a selected reference batch the current and combined questions as two billable embedding inputs. Routes share 50 lexical and 50 vector rows by default. One rerank uses the combined question. ASCII identifiers like ADX-001 retain leading zeros and match case-insensitively. Explicit current IDs take priority over historical IDs. Two extra exact probes are allowed. Keep the returned order even when scores differ because target coverage may move candidates forward.
+
+Strict answers require every target in both the packed evidence and the selected quotes. Missing evidence yields no_evidence and incomplete selections yield invalid_evidence. Presence alone cannot establish semantic correctness. Re-ingest legacy documents with truncated IDs from their original sources. The /retrieve endpoint returns diagnostic candidates only.
+
+Run `uv run --locked python scripts/evaluate_query_views.py` offline. See the [contract](docs/spec/14-query-planning.md) and [paired results and limitations](docs/research/query-planning.md).

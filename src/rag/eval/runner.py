@@ -51,7 +51,7 @@ async def prepare_tables(session: AsyncSession) -> None:
         )
 
 
-async def _seed(session, data, user_id, encoder):
+async def seed_dataset(session, data, user_id, encoder):
     await prepare_tables(session)
     vectors = await encoder.embed_text([p.content for p in data.passages])
     ids = {}
@@ -110,7 +110,7 @@ async def evaluate(
             if client is not None
             else CharacterEncoder()
         )
-        ids = await _seed(session, data, user_id, encoder)
+        ids = await seed_dataset(session, data, user_id, encoder)
         ranker = CrossEncoderReranker(settings.rerank_model) if rerank else None
         service = RetrieveService(
             LexicalSearcher(session, stable_ties=True),

@@ -19,6 +19,7 @@ class RetrieveRequest:
     user_id: str
     query: str
     top_k: int = 8
+    reference: str = ""
 
 
 class AnswerStatus(StrEnum):

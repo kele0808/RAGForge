@@ -50,7 +50,7 @@ async def test_multi_turn_uses_same_query_and_only_current_evidence():
     args = dependencies()
     assert await run_rag(**args) == ANSWER
     args["retriever"].retrieve.assert_awaited_once_with(
-        RetrieveRequest("alice", "事假要提前多久\n那病假呢", 8)
+        RetrieveRequest("alice", "那病假呢", 8, reference="事假要提前多久")
     )
     args["generator"].generate.assert_awaited_once_with(
         "那病假呢", [HIT], reference="事假要提前多久"

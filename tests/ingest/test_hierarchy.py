@@ -139,3 +139,17 @@ async def test_short_groups_skip_semantic_work_and_small_tails_stay_attached(
     sentence = "文" * 199 + "。"
     chunks = await plan_chunks([Section(sentence + sentence + "尾。")], encoder)
     assert [p.content for p in chunks] == [sentence, sentence + "尾。"]
+
+
+@pytest.mark.parametrize("token", ["ADX-1570", "ADX-157.1", "ALT-ADX-157", "ADX-157B"])
+async def test_hard_limit_cannot_invent_shorter_ticket(token):
+    from rag.identifiers import identifiers
+
+    for cut in range(1, len(token)):
+        text = "文" * (800 - cut) + token + "正文"
+        pieces = await plan_chunks([Section(text)], AsyncMock())
+        assert "".join(p.content for p in pieces) == text
+        assert max(len(p.content) for p in pieces) <= 800
+        assert tuple(
+            code for p in pieces for code in identifiers(p.content)
+        ) == identifiers(text)

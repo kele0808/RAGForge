@@ -8,8 +8,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from rag.config import settings
+from rag.identifiers import identifiers
 from rag.ingest.embedder import Embedder, InvalidEmbeddingError
-from rag.ingest.formats import DocumentTooLarge, Section
+from rag.ingest.formats import DocumentTooLarge, InvalidDocument, Section
 
 _HEADING = re.compile(r"^ {0,3}#{1,6}(?=[ \t]|$)", re.MULTILINE)
 _END = re.compile(r"[。！？!?]+[”’」』）]*|\.(?=\s|$)|[\r\n]+")
@@ -33,6 +34,33 @@ class _Unit:
     end: int
 
 
+_ASCII_RUN = re.compile(r"[A-Za-z0-9_.-]+")
+
+
+def _hard_ranges(text: str, left: int, right: int) -> Iterator[tuple[int, int]]:
+    """Move a cut before an identifier, including any invalidating suffix."""
+    if right - left > _HARD_LIMIT:
+        for match in _ASCII_RUN.finditer(text, left, right):
+            while left + _HARD_LIMIT <= match.start():
+                yield left, left + _HARD_LIMIT
+                left += _HARD_LIMIT
+            if match.end() <= left + _HARD_LIMIT or "-" not in match[0]:
+                continue
+            if left < match.start():
+                yield left, match.start()
+                left = match.start()
+            if match.end() - left > _HARD_LIMIT:
+                # Reject an unrepresentable ticket rather than index a new ID.
+                parts = [
+                    text[i : min(i + _HARD_LIMIT, match.end())]
+                    for i in range(left, match.end(), _HARD_LIMIT)
+                ]
+                if identifiers(match[0]) or any(identifiers(part) for part in parts):
+                    raise InvalidDocument("Identifier exceeds passage limit")
+    for start in range(left, right, _HARD_LIMIT):
+        yield start, min(right, start + _HARD_LIMIT)
+
+
 def _units(text: str, start: int, stop: int) -> Iterator[_Unit]:
     # Do not normalize whitespace or reconstruct sentences. The source offset
     # must survive Chinese punctuation, CRLFs and repeated passages.
@@ -41,8 +69,8 @@ def _units(text: str, start: int, stop: int) -> Iterator[_Unit]:
         raw = text[start:end]
         left = start + len(raw) - len(raw.lstrip())
         right = start + len(raw.rstrip())
-        for offset in range(left, right, _HARD_LIMIT):
-            segment = text[offset : min(right, offset + _HARD_LIMIT)]
+        for offset, stop_at in _hard_ranges(text, left, right):
+            segment = text[offset:stop_at]
             if segment.strip():
                 yield _Unit(
                     offset + len(segment) - len(segment.lstrip()),

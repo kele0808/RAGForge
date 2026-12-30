@@ -29,7 +29,6 @@ class GraphInput(TypedDict):
 
 class RAGState(GraphInput):
     reference: NotRequired[str]
-    rewritten: NotRequired[str]
     hits: NotRequired[list[ChunkHit]]
     answer: NotRequired[Answer]
 

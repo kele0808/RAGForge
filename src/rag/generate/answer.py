@@ -12,6 +12,7 @@ from rag.generate.citations import (
 )
 from rag.generate.completion import completion_text
 from rag.generate.context import pack_context
+from rag.identifiers import targets
 from rag.types import Answer, ChunkHit
 
 
@@ -28,6 +29,10 @@ class AnswerGenerator:
         self.client = client
         self.chat_model = chat_model
         self._strict = mode == "strict"
+
+    @property
+    def strict(self) -> bool:
+        return self._strict
 
     async def generate(
         self, question: str, chunks: list[ChunkHit], *, reference: str = ""
@@ -46,6 +51,9 @@ class AnswerGenerator:
         if packed is None:
             return no_evidence()
         snapshot, index, messages = packed.chunks, packed.index, packed.messages
+        required = targets(question, reference) if self._strict else ()
+        if not index.covers(required):
+            return no_evidence()
         options = {}
         if self._strict:
             options["response_format"] = {
@@ -67,5 +75,5 @@ class AnswerGenerator:
         if content is None:
             return invalid_evidence()
         if self._strict:
-            return index.resolve(content)
+            return index.resolve(content, required=required)
         return compatible_answer(content, snapshot)

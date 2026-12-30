@@ -16,6 +16,7 @@ from rag.config import settings
 from rag.generate.answer import AnswerGenerator
 from rag.generate.rewrite import Conversation, Turn, select_reference
 from rag.graph.state import GraphInput, GraphOutput, RAGState, RequestContext
+from rag.identifiers import targets
 from rag.retrieve.context import ContextReader
 from rag.retrieve.service import RetrieveService
 from rag.types import Answer, AnswerStatus, RetrieveRequest
@@ -35,9 +36,7 @@ async def _rewrite(
                 AnswerStatus.NEEDS_CLARIFICATION,
             )
         }
-    question = state["conversation"].question
-    query = reference + "\n" + question if reference else question
-    return {"rewritten": query, "reference": reference}
+    return {"reference": reference}
 
 
 def _route(state: RAGState) -> Literal["clarify", "retrieve"]:
@@ -48,7 +47,12 @@ async def _retrieve(
     state: RAGState, runtime: Runtime[RequestContext]
 ) -> dict[str, object]:
     ctx = runtime.context
-    request = RetrieveRequest(user_id=ctx.user_id, query=state["rewritten"], top_k=8)
+    request = RetrieveRequest(
+        user_id=ctx.user_id,
+        query=state["conversation"].question,
+        top_k=8,
+        reference=state["reference"],
+    )
     return {"hits": await ctx.retriever.retrieve(request)}
 
 
@@ -57,7 +61,12 @@ async def _generate(state: RAGState, runtime: Runtime[RequestContext]) -> GraphO
     question = state["conversation"].question
     reference = state["reference"]
     if ctx.context_reader is not None:
-        groups = await ctx.context_reader.expand(state["hits"], user_id=ctx.user_id)
+        groups = await ctx.context_reader.expand(
+            state["hits"],
+            user_id=ctx.user_id,
+            verify_identifiers=ctx.generator.strict
+            and bool(targets(question, reference)),
+        )
         answer = await ctx.generator.generate_groups(
             question, groups, reference=reference
         )
