@@ -80,7 +80,7 @@
 
 **外部方案**　[RAGFlow](https://github.com/infiniflow/ragflow/blob/v0.20.5/rag/nlp/search.py)按租户索引及知识库、文档范围限制搜索，适合知识库级访问，范围来源必须可信。[OpenFGA](https://github.com/openfga/openfga)借鉴 [Zanzibar](https://research.google/pubs/pub48190/) 用关系表达群组、继承和共享，能力更强，但逐候选远程鉴权会增加延迟且造成截断损失。
 
-**为什么这样选**　近期以同库成员关系和文档授权表做存在性判断，身份与授权均不接受请求体指定。多系统共享复杂关系再考虑统一授权服务。强隔离看法规与故障域，不按租户数量机械分库。SQL 限制结果资格，ANN 扫描深度见[第 16 题](05-vector-and-content.md#q16)。
+**为什么这样选**　按[部门只读提案](11-department-access.md)，近期以同库成员关系和文档授权表做存在性判断，身份与授权均不接受请求体指定。多系统共享复杂关系再考虑统一授权服务。强隔离看法规与故障域，不按租户数量机械分库。SQL 限制结果资格，ANN 扫描深度见[第 16 题](05-vector-and-content.md#q16)。
 
 **何时采用**　近似索引遇到低授权比例时，对照精确扫描，评估迭代扫描或分区。
 

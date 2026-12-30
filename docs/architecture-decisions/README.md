@@ -12,6 +12,11 @@
 - [制度发布怎样接入现有检索链路](10-policy-integration.md)说明发布批次、版本竞争、冲突冻结、生成前后撤权和历史回放如何衔接现有代码。
 - [时效、追溯更正与知识冲突的技术依据](../research/temporal-knowledge.md)对照 RAGFlow、XTDB、PostgreSQL、Iceberg、StreamingQA 与 ConflictBank 等工作。
 
+**共享范围已确认**　默认私有，仅受权管理员可向同租户部门授权只读，禁止转授和跨租户共享。当前实现仍为所有者隔离。
+
+- [同租户部门共享与在途撤权](11-department-access.md)按员工调岗的时间顺序说明历史、检索、生成和引用何时必须停用。
+- [部门授权如何与检索保持一致](../research/authorization-consistency.md)比较 PostgreSQL、OpenFGA、SpiceDB 与 pgvector，解释权限新鲜度与近似召回的取舍。
+
 ## 先看会改变架构的决定
 
 | 当前建议 | 选择依据 | 何时值得升级 |
