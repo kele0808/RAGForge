@@ -1,0 +1,27 @@
+# 版面结构、视觉检索和不可信内容的取舍
+
+2026-12-30 · [表格与原文](../architecture-decisions/18-document-evidence.md) · [图表定位](../architecture-decisions/19-visual-retrieval.md) · [内容审核](../architecture-decisions/20-untrusted-content.md)
+
+## 一、解析器输出的结构能相信到哪一步
+
+**RAGFlow DeepDoc**　v0.20.5 的 [PDF 解析器](https://github.com/infiniflow/ragflow/blob/v0.20.5/deepdoc/parser/pdf_parser.py#L677-L738)聚合表格区域，并根据标题阻断、相邻页与纵向距离等条件合并候选。这样能减少单页分割造成的断表，适合提出续表建议。观察到的合并分支没有证明两页单位、客户或生效范围相同。对正式金额再验证表号和完整列路径。源码还会处理“来源”一类文本，项目应另保留这些说明以便核验出处。
+
+**Docling**　[技术报告](https://arxiv.org/abs/2408.09869)描述文档转换流程。[核心表格模型](https://github.com/docling-project/docling-core/blob/main/docling_core/types/doc/items/table/table_data.py#L21-L47)用半开区间描述行列，区分列标题、行标题与行组。[来源对象](https://github.com/docling-project/docling-core/blob/main/docling_core/types/doc/common/reference.py#L324-L334)提供页、区域框和字符区间。值得借鉴的是将逻辑位置与物理位置分开。单元格框可以为空，不能仅凭有表格对象就承诺精确高亮。核心类型定义能表示复杂结构，识别正确性仍取决于具体转换路径。
+
+**原生库**　[pypdf 的说明](https://github.com/py-pdf/pypdf/blob/main/docs/user/extract-text.md)讨论 PDF 语义层缺失和 OCR 文本误差。保留原生文字有利于避免把清晰字符重新识别错。[python-docx 的行展开](https://github.com/python-openxml/python-docx/blob/master/src/docx/table.py#L410-L438)会沿纵向合并寻找上方单元格，也会按横向跨度重复返回单元格。该接口便于矩阵访问，直接按行计数可能重复汇总。建议保留简单材料的原生通道，复杂合同才增加格级来源映射。
+
+## 二、为什么视觉命中需要额外校验
+
+[ColPali 论文](https://arxiv.org/abs/2407.01449)与[作者的多向量评分](https://github.com/illuin-tech/colpali/blob/main/colpali_engine/utils/processing_utils.py#L134-L184)将文档页视为图像，对查询的每个向量寻找高匹配区域再聚合。这样可以找回文字提取遗漏的空间信息，同时允许不同查询词在页面不同区域获得高分。假设“日本”“禁运”分别出现在两种产品的两行，整页可能高度匹配，但无法证明日本属于所问产品的禁运地区。需要回读同一行与适用条件。
+
+**资源推算**　假设某视觉方案每页 1,024 个向量、每向量 128 维、每维 2 字节，单页原始载荷为 262,144 字节。若文字方案平均每页 4 个 1,536 维 float32 向量，原始载荷为 24,576 字节。前者约为后者的 10.67 倍。十万页全走视觉约 24.41 GiB，仅给十分之一页面额外建视觉向量约增加 2.44 GiB。这里给出的是假设值，未计索引、压缩、图片、冗余和模型显存。实际向量数取决于分辨率、页型与模型，不能把倍率当作 ColPali 的固定部署成本。
+
+**采用条件**　先判断原件缺失、识别错字、版面错序、检索漏页和读图错误分别造成多少损失。前两者应优先找更可靠的原始资料或改善识别。若文本已经找到正确页，继续增加视觉召回不能解决图例读错。只有视觉能新增获准且可核验的证据，才把它与额外的模型维护、存储、重建和撤回成本放在一起比较。
+
+## 三、为什么模型前后都要设限制
+
+[OWASP 指南](https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.md)分别讨论间接注入、远程内容、输出校验和最小权限。[LLM Guard 的分类器](https://github.com/protectai/llm-guard/blob/main/llm_guard/input_scanners/prompt_injection.py#L78-L195)提供不同输入处理方式与阈值判定。分类器可以帮助人工排序，但截断可能漏掉中间段，正常培训文件也可能包含典型指令。不能把外部默认阈值当作中文制度的签发标准。
+
+RAGForge 已把模型的严格输出限制为选择原文。其收益是可以回读模型究竟选中了哪句话。遗漏的风险包括材料自身被污染、原文中夹有伪角标、未获准的敏感内容在生成之前已进入外部嵌入服务。优先限制资料准入、出域和可执行操作，再考虑分类器。后续若加筛查模型，需按文种、语言和长度评估误隔离与漏判，记录策略版本，确保筛查服务本身有处理权限。
+
+以上依据公开文档和所列代码路径。未固定版本的分支链接可能变化，集成之前应复核依赖版本、模型权重许可和数据处理条款。本轮没有运行视觉模型或复现论文性能数字。

@@ -1,6 +1,6 @@
 # 文档解析和可追溯引用
 
-2026-12-29 · [Step 11](../spec/11-parsers.md)
+2026-12-29 · [Step 11](../spec/11-parsers.md) · [后续研究与设计](document-evidence.md)
 
 ## 为什么要保留结构
 

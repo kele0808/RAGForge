@@ -41,6 +41,15 @@
 - [向量索引换代与回滚](17-index-generations.md)从现有非空向量列推导结构迁移、增量捕获、发布和回退次序。
 - [在线重建的开源机制与容量依据](../research/index-lifecycle.md)比较 RAGFlow、pg_repack、Qdrant 和 Debezium，并估算千万块的空间与追赶时间。
 
+## 从页面到可信引文
+
+以下方案保留当前文字版接入边界。复杂版面识别、视觉检索与隔离审核均为设计建议。
+
+- [跨页表格和单元格来源](18-document-evidence.md)从淡旺季补贴案例解释怎样绑定金额、表头与例外。
+- [图表定位和严格引文](19-visual-retrieval.md)区分找到页面、回读原句和推断图形关系。
+- [不可信内容与间接注入](20-untrusted-content.md)追踪一份可疑报价单从入库、模型外发到展示和撤回的处理过程。
+- [版面、视觉和安全方案对比](../research/document-evidence.md)核对 DeepDoc、Docling、ColPali 等实现，估算视觉索引的额外成本。
+
 ## 先看会改变架构的决定
 
 | 当前建议 | 选择依据 | 何时值得升级 |
