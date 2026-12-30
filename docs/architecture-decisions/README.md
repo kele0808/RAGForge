@@ -33,6 +33,14 @@
 | [多源检索与超时](15-source-orchestration.md) | 建议先声明哪些来源不可缺，再共享截止时间与费用上限。当前未接入外部检索 |
 | [论文与开源方案](../research/query-orchestration.md) | 对比 Adaptive-RAG、IRCoT、Haystack、FinQA、GraphRAG 与 gRPC 的适用范围 |
 
+## 从入库到索引退役
+
+**已确认未来迁移边界**　同一 PostgreSQL 内按代独立建表，受控并存并全量重算目标模型，每次请求只用一个匹配的编码器与索引组合。当前运行时仍为单模型。
+
+- [上传重试、工作进程接管与删除](16-ingestion-recovery.md)追踪删除提交后两个旧任务相继返回的处理过程。
+- [向量索引换代与回滚](17-index-generations.md)从现有非空向量列推导结构迁移、增量捕获、发布和回退次序。
+- [在线重建的开源机制与容量依据](../research/index-lifecycle.md)比较 RAGFlow、pg_repack、Qdrant 和 Debezium，并估算千万块的空间与追赶时间。
+
 ## 先看会改变架构的决定
 
 | 当前建议 | 选择依据 | 何时值得升级 |

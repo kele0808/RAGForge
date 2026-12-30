@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - 语言：Python 3.13（`requires-python = ">=3.13,<3.14"`），包路径固定为 `src/rag/`
-- 生产 Embedding：只允许 `text-embedding-3-small`，维度固定 `1536`；一个库一个模型，换模型必须改列类型并全量重 embed
+- 生产 Embedding：只允许 `text-embedding-3-small`，维度固定 `1536`；当前运行时一个库一个模型，不能直接修改配置换模型。未来按[已确认的迁移设计](../architecture-decisions/17-index-generations.md)允许同库独立分代表在受控迁移期并存，目标代全量重算，查询编码器和索引共同切换，每个请求仅使用一代。迁移功能尚未实施
 - 存储：PostgreSQL 是唯一索引；文档、chunk、向量、ACL 同一事务
 - 检索：先可见性谓词，再召回；过滤在 SQL 里，失败关闭；检索接口不调用 LLM
 - 权限：资源是 Document；searcher 只调用 `visible_clause`。本步谓词可以是 `owner_id`，升级授权表只改这一处
