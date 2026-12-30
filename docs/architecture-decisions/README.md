@@ -50,6 +50,15 @@
 - [不可信内容与间接注入](20-untrusted-content.md)追踪一份可疑报价单从入库、模型外发到展示和撤回的处理过程。
 - [版面、视觉和安全方案对比](../research/document-evidence.md)核对 DeepDoc、Docling、ColPali 等实现，估算视觉索引的额外成本。
 
+## 上线后的诊断、发布与费用
+
+以下为运营设计。当前只有部分请求日志与离线评测，尚无自动发布、私有答案缓存或请求级费用账本。
+
+- [昨天答对，今天为什么拒答](21-incident-diagnosis.md)按证据首次丢失的位置划分排查责任，说明不记录问题全文时能定位到哪一步。
+- [平均分提高后是否放量](22-release-decisions.md)用仓库已有的中文检索结果说明为何要看逐题得失，并区分继续、暂停和阻断。
+- [缓存命中与成本核算](23-cache-and-cost.md)从航线、票种、政策追溯和调岗推演错误复用，估算不同优化的增量收益。
+- [开源运营方案对比](../research/operating-rag.md)对照 RAGFlow、OpenTelemetry、RAGAS、Argo Rollouts、singleflight 和 GPTCache。
+
 ## 先看会改变架构的决定
 
 | 当前建议 | 选择依据 | 何时值得升级 |

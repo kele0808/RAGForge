@@ -1,0 +1,30 @@
+# 怎样把一次检索的观测用于发布和成本决策
+
+2026-12-30 · [线上诊断](../architecture-decisions/21-incident-diagnosis.md) · [发布判断](../architecture-decisions/22-release-decisions.md) · [缓存与成本](../architecture-decisions/23-cache-and-cost.md)
+
+## 先看检索过程能留下什么
+
+[RAGFlow v0.20.5 的检索代码](https://github.com/infiniflow/ragflow/blob/v0.20.5/rag/nlp/search.py#L347-L424)分别保留综合、向量和词项相似度。分析某一候选为什么胜出时，分路信息比一个最终分有用。同一内部结果还包含文档名、文本和向量，不能直接序列化进普通日志。这里讨论返回结构，并不表示上游会记录这些数据。
+
+RAGForge 的 [RRF](../../src/rag/retrieve/fusion.py)按名次融合。更适合为获准复盘的候选分别保留词法与向量名次、融合后名次、是否因编号优先被保留、精排是否执行，以及装入后是否仍可选。只比较最终 score 会混淆模型输出和回退分数。普通线上指标只按阶段汇总，减少额外存储和敏感关联。
+
+[OpenTelemetry Collector 的 Redaction Processor](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/redactionprocessor/README.md)对属性使用允许列表和按值遮盖。借鉴默认拒绝未知字段的设计。它发生在采集之后，不能阻止 SDK 已经生成的请求正文或其他出口先写日志。应先约束应用输出，再在采集端做补充过滤。接入前逐项核对日志正文、异常、事件属性及所用组件版本的支持范围。
+
+## 为什么裁判给了高分仍不能发布
+
+[RAGAS 论文](https://arxiv.org/abs/2309.15217)与[Faithfulness 实现](https://github.com/explodinggradients/ragas/blob/main/src/ragas/metrics/_faithfulness.py#L152-L215)提供了比整段打分更细的做法。该实现把回答拆成陈述，拼接检索上下文后逐项判断支持程度，再计算支持比例。当没有可判断的陈述时，必须识别无有效评分的情况。
+
+这条路径适合检查材料是否支持回答。若系统检索到甲、乙两份合同，裁判从乙找到了数值，仍须独立确认用户问的是谁、角标指向哪份材料。严格摘录还存在一个特殊风险：原话本就来自上下文，逐句核对很容易通过，漏掉限制条件却不会自动产生一条供裁判否定的陈述。因此要从问题和人工依据独立列出必需事实，不能只从回答反推检查清单。
+
+[Argo Rollouts 的分析结果](https://github.com/argoproj/argo-rollouts/blob/master/docs/features/analysis.md)区分成功、失败与结果不确定，分别驱动继续、终止或暂停。借鉴三种结果，暂不引入新的部署平台。持续监测能及时发现超时、费用和容量异常，但人工确认的错答有延迟。未完成复核的关键业务切片不能因技术指标正常就自动升级。
+
+## 消除重复请求与复用答案的边界
+
+| 项目与源码 | 能省掉什么 | 本项目必须补充的约束 |
+| --- | --- | --- |
+| [Go singleflight](https://github.com/golang/sync/blob/master/singleflight/singleflight.go#L72-L115) | 相同键同时在途时，等待者共享一个计算结果，避免集中失效时重复执行 | 只借鉴并发协调。Python 异步请求需要分离每个等待者的取消、身份和时限。一个进程内的合并不能代替集群配额 |
+| [GPTCache 适配器](https://github.com/zilliztech/GPTCache/blob/main/gptcache/adapter/adapter.py#L145-L178) | 候选经相似度评估与阈值过滤后可复用答案，适合同义表达较多的稳定场景 | 候选筛选无法证明票规适用。该代码路径的调试语句还会传入用户问题与缓存问题，启用时需确认日志策略。当前拒绝将普通私有资料放进共享答案缓存 |
+
+具体选择取决于重复出现的位置。短时间集中查询相同内容时优先评估同一安全范围的在途合并。隔天再次访问同一制度的主要风险是版本与授权变化。若重复输入很少，维护缓存的查询、验证和失效成本可能高于节约费用，应保留直接路径。
+
+以上为机制调研，除标有版本的链接外，上游分支可能变化。没有接入外部追踪服务、调用裁判或重跑性能基准。

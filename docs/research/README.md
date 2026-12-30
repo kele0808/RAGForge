@@ -17,5 +17,6 @@
 | [问题复杂度与证据依赖](query-orchestration.md) | [架构决策 13–15](../architecture-decisions/13-query-routing.md) | 查询分解、可复算结果、全局主题和多源时限 |
 | [索引换代与恢复](index-lifecycle.md) | [架构决策 16](../architecture-decisions/16-ingestion-recovery.md) · [17](../architecture-decisions/17-index-generations.md) | 同库分代表、增量捕获、墓碑优先与回滚条件 |
 | [版面、视觉检索与不可信内容](document-evidence.md) | [架构决策 18–20](../architecture-decisions/18-document-evidence.md) | 续表与原文分开定位，页图仅辅助查找，审核前限制外发 |
+| [诊断、发布和成本控制](operating-rag.md) | [架构决策 21](../architecture-decisions/21-incident-diagnosis.md) · [22](../architecture-decisions/22-release-decisions.md) · [23](../architecture-decisions/23-cache-and-cost.md) | 脱敏观测、人工裁决、按依赖复用 |
 
 每篇记录注明调研日期、论文与可核查的代码版本，回答为什么需要、怎样接入、其他方案如何解决、适用边界和代价。区分已验证结果与假设。模型、依赖或评测集变更后复查结论，并链接对应测试。
