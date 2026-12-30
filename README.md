@@ -200,3 +200,11 @@ Follow-ups with a selected reference batch the current and combined questions as
 Strict answers require every target in both the packed evidence and the selected quotes. Missing evidence yields no_evidence and incomplete selections yield invalid_evidence. Presence alone cannot establish semantic correctness. Re-ingest legacy documents with truncated IDs from their original sources. The /retrieve endpoint returns diagnostic candidates only.
 
 Run `uv run --locked python scripts/evaluate_query_views.py` offline. See the [contract](docs/spec/14-query-planning.md) and [paired results and limitations](docs/research/query-planning.md).
+
+## Optional Chinese lexical retrieval
+
+Run `uv run alembic upgrade head` first. Migrations 0008 and 0009 install a versioned SQL function and build a concurrent GIN expression index on existing content. No re-embedding or extra extension is required. Even with the query feature disabled, the index consumes space and adds write cost. Budget for disk, WAL and I/O. If the build stops, check the migration version, active builds, index definition and validity as for 0007. Only at 0008, after confirming an abandoned artifact, have a DBA run `DROP INDEX CONCURRENTLY public.ix_chunks_han_bigrams_v1` outside a transaction and retry.
+
+Set `HAN_BIGRAM_ENABLED=true` and restart to add up to 32 overlapping Han pairs per lexical query. Exact identifier probes and access checks stay in place. The default is false. Restore it and restart before rolling back migrations. Test high-frequency terms and follow-ups on representative data before rollout.
+
+Run `uv run --locked python scripts/evaluate_chinese.py` for paired offline measurements. Use a new `--out` path for `scripts/evaluate.py` since the CSV now records `han_bigram_enabled`. See the [contract](docs/spec/15-chinese-retrieval.md) and [measurements and tradeoffs](docs/research/chinese-retrieval.md).

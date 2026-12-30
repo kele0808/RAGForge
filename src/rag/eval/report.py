@@ -14,6 +14,7 @@ FIELDS = (
     "embedding_model",
     "rerank_model",
     "rerank_candidates",
+    "han_bigram_enabled",
     "recall_k",
     "top_k",
     "n_questions",
@@ -32,9 +33,14 @@ FIELDS = (
 def _validate(existing: str) -> None:
     if existing:
         rows = csv.reader(io.StringIO(existing), strict=True)
+        header = next(rows)
+        if header == [key for key in FIELDS if key != "han_bigram_enabled"]:
+            raise EvaluationInputError(
+                "Report predates Han bigram tracking. Choose a new --out path"
+            )
         if (
             not existing.endswith("\n")
-            or next(rows) != list(FIELDS)
+            or header != list(FIELDS)
             or any(len(r) != len(FIELDS) for r in rows)
         ):
             raise EvaluationInputError("Incompatible or incomplete evaluation report")

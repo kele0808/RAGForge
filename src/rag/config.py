@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     chat_model: str = "gpt-4o-mini"
 
+    han_bigram_enabled: bool = False
+
     rerank_model: str = "BAAI/bge-reranker-base"
     rerank_candidates: PositiveInt = 50
     rerank_timeout_seconds: float = Field(default=2.0, gt=0, allow_inf_nan=False)

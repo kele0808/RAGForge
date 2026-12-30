@@ -18,9 +18,9 @@
 对每个问题选最终前 k 名，k 取 1、5、10。Hit 为是否命中任意标注。Recall 为命中不同标注数除以全部标注数。RR 为首个命中的排名倒数，前十未命中记零。各项按问题宏平均，包含空结果。重复命中占用排名但只算一个正例。
 
 ```csv
-timestamp,git_sha,dataset_sha256,embedding_model,rerank_model,rerank_candidates,recall_k,top_k,n_questions,n_passages,hit_at_1,hit_at_5,hit_at_10,recall_at_1,recall_at_5,recall_at_10,mrr_at_10,fallback_count
+timestamp,git_sha,dataset_sha256,embedding_model,rerank_model,rerank_candidates,han_bigram_enabled,recall_k,top_k,n_questions,n_passages,hit_at_1,hit_at_5,hit_at_10,recall_at_1,recall_at_5,recall_at_10,mrr_at_10,fallback_count
 ```
 
-报告不记录原文、用户或密钥。数据摘要为两个原始文件各自 SHA-256 二进制摘要按问题、语料的顺序拼接后再次计算 SHA-256。比较时固定语料和标注，控制其他变量，单独检查精排降级。旧版把 Hit 叫作 Recall，两版 CSV 不可混写。重新切块后要同步更新标注和语料，原 ID 不自动迁移。
+Step 15 起增加 han_bigram_enabled。原 baseline.csv 对应关闭状态，历史文件保持不变，新实验写入新的报告文件。报告不记录原文、用户或密钥。数据摘要为两个原始文件各自 SHA-256 二进制摘要按问题、语料的顺序拼接后再次计算 SHA-256。比较时固定语料和标注，控制其他变量，单独检查精排降级。旧版把 Hit 叫作 Recall，两版 CSV 不可混写。重新切块后要同步更新标注和语料，原 ID 不自动迁移。
 
 提交信息 `Add small offline eval harness with Recall@k and MRR.`。详见[调研](../research/retrieval-evaluation.md)和[计划](../superpowers/plans/2026-12-29-retrieval-evaluation.md)。

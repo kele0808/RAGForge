@@ -34,3 +34,20 @@ def test_reject_formula_in_configurable_model_name(tmp_path):
     with pytest.raises(ValueError):
         append_report(path, row)
     assert not path.exists()
+
+
+def test_pre_step15_csv_is_preserved_with_actionable_diagnostic(tmp_path):
+    from rag.eval.report import check_report
+
+    old = tmp_path / "old.csv"
+    previous = (
+        ",".join(field for field in FIELDS if field != "han_bigram_enabled") + "\n"
+    )
+    old.write_text(previous)
+    for operation in (
+        lambda: check_report(old),
+        lambda: append_report(old, dict.fromkeys(FIELDS, "1")),
+    ):
+        with pytest.raises(ValueError, match="new --out"):
+            operation()
+        assert old.read_text() == previous

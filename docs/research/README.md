@@ -10,5 +10,6 @@
 | [检索评测与可复现性](retrieval-evaluation.md) | [Step 12](../spec/12-eval.md) | 记录检索排名和请求级精排降级 |
 | [从改写到证据覆盖](evidence-pipeline.md) | [Step 13](../spec/13-evidence-pipeline.md) | 受限改写、父子切分、语义边界与授权上下文 |
 | [多轮查询何时需要分路](query-planning.md) | [Step 14](../spec/14-query-planning.md) | 保留原问，分配候选预算，逐个验证编号 |
+| [无空格中文如何召回](chinese-retrieval.md) | [Step 15](../spec/15-chinese-retrieval.md) | 原生 GIN 上的双字匹配与离线对照 |
 
 每篇记录注明调研日期、论文与可核查的代码版本，回答为什么需要、怎样接入、其他方案如何解决、适用边界和代价。区分已验证结果与假设。模型、依赖或评测集变更后复查结论，并链接对应测试。

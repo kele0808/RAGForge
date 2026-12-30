@@ -8,7 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.config import settings
-from rag.eval.runner import CharacterEncoder, prepare_tables
+from rag.eval.runner import CharacterEncoder, index_lexical_tables, prepare_tables
 from rag.generate.context import pack_context
 from rag.ingest.formats import Section
 from rag.ingest.hierarchy import plan_chunks
@@ -69,6 +69,7 @@ async def _index(session, texts, encoder):
                 )
             )
     await session.flush()
+    await index_lexical_tables(session, han_bigrams=settings.han_bigram_enabled)
     return offsets, semantic_docs
 
 
@@ -126,6 +127,7 @@ async def benchmark(
         "semantic_min_chars": settings.semantic_min_chars,
         "semantic_distance": settings.semantic_distance,
         "rerank_candidates": settings.rerank_candidates,
+        "han_bigram_enabled": settings.han_bigram_enabled,
         "child_hits": counts["child"],
         "parent_hits": counts["parent"],
         "gained": gained,

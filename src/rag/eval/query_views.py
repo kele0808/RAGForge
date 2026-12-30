@@ -70,5 +70,6 @@ async def compare_views(session: AsyncSession, data: Dataset) -> dict:
         "dataset_sha256": data.digest,
         "questions_per_group": len(data.questions),
         "rerank_candidates": settings.rerank_candidates,
+        "han_bigram_enabled": settings.han_bigram_enabled,
         **results,
     }

@@ -51,7 +51,25 @@ async def prepare_tables(session: AsyncSession) -> None:
         )
 
 
-async def seed_dataset(session, data, user_id, encoder):
+async def index_lexical_tables(session: AsyncSession, *, han_bigrams: bool) -> None:
+    # Explicit pg_temp references ensure DDL cannot fall through to public.
+    await session.execute(
+        text("CREATE INDEX eval_simple ON pg_temp.chunks USING gin(tsv)")
+    )
+    if han_bigrams:
+        await session.execute(
+            text("""
+        CREATE INDEX eval_pairs ON pg_temp.chunks
+        USING gin(public.rag_han_bigrams_v1(content))
+    """)
+        )
+    await session.execute(text("ANALYZE pg_temp.chunks"))
+    await session.execute(text("ANALYZE pg_temp.documents"))
+
+
+async def seed_dataset(
+    session, data, user_id, encoder, *, han_bigrams: bool | None = None
+):
     await prepare_tables(session)
     vectors = await encoder.embed_text([p.content for p in data.passages])
     ids = {}
@@ -72,6 +90,10 @@ async def seed_dataset(session, data, user_id, encoder):
             )
         )
     await session.flush()
+    await index_lexical_tables(
+        session,
+        han_bigrams=settings.han_bigram_enabled if han_bigrams is None else han_bigrams,
+    )
     return ids
 
 
@@ -144,6 +166,7 @@ async def evaluate(
         else "char-1-2-blake2b-v1",
         "rerank_model": settings.rerank_model if rerank else "disabled",
         "rerank_candidates": settings.rerank_candidates,
+        "han_bigram_enabled": settings.han_bigram_enabled,
         "recall_k": recall_k,
         "top_k": top_k,
         "n_questions": len(rows),

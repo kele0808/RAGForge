@@ -206,3 +206,11 @@ SEMANTIC_CHUNKING=true uv run --locked python scripts/evaluate_context.py
 严格模式要求预算内证据和所选引文均覆盖全部编号。缺少可见证据返回 no_evidence，部分引用返回 invalid_evidence。编号出现不能证明对应关系、结论或时效正确。普通 /retrieve 仅提供候选。历史截断的编号无法自动恢复，应从原文件重建受影响文档。
 
 运行 `uv run --locked python scripts/evaluate_query_views.py` 进行离线对照。参见 [Step 14 规范](docs/spec/14-query-planning.md) 和 [研究、实验与局限](docs/research/query-planning.md)。
+
+## 可选中文双字召回
+
+部署前执行 `uv run alembic upgrade head`。迁移 0008 增加版本化函数，0009 并发构建 GIN 表达式索引，覆盖存量内容，无需额外扩展或重新向量化。即使关闭查询开关，索引仍有存储和写入成本。预留磁盘、WAL 和 I/O 预算。构建中断时按 0007 的流程检查迁移版本、构建任务、索引定义和有效性。仅当仍为 0008、没有构建任务且确认是本次遗留索引时，由 DBA 在事务外执行 `DROP INDEX CONCURRENTLY public.ix_chunks_han_bigrams_v1` 后重试。
+
+设置 `HAN_BIGRAM_ENABLED=true` 并重启，每条词法查询最多使用 32 个相邻汉字对。保留原有精确编号查询与权限检查。默认关闭，回滚迁移前先关闭并重启。上线前用企业样本验证高频词负载和多轮追问。
+
+运行 `uv run --locked python scripts/evaluate_chinese.py` 可离线对照两种配置。`scripts/evaluate.py` 的 CSV 新增 `han_bigram_enabled`，请用新的 `--out` 文件。参见[规格](docs/spec/15-chinese-retrieval.md)和[实验及局限](docs/research/chinese-retrieval.md)。
