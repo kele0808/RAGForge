@@ -17,6 +17,11 @@
 - [同租户部门共享与在途撤权](11-department-access.md)按员工调岗的时间顺序说明历史、检索、生成和引用何时必须停用。
 - [部门授权如何与检索保持一致](../research/authorization-consistency.md)比较 PostgreSQL、OpenFGA、SpiceDB 与 pgvector，解释权限新鲜度与近似召回的取舍。
 
+## 检索质量与证据完整性
+
+- [编号都命中仍可能答错](12-evidence-sufficiency.md)用两家客户、两款产品与日本配送例外串起第 16、20、25、27 题。说明何时补查，何时先澄清，以及为什么满 K 仍要拒答。
+- [过滤后找得全，能否证明答得对](../research/filtered-evidence.md)对照 pgvector、ACORN、SciFact、ALCE 和 Trust-Align，区分索引损失、证据漏项与回答错误。
+
 ## 先看会改变架构的决定
 
 | 当前建议 | 选择依据 | 何时值得升级 |
