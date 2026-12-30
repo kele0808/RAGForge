@@ -14,5 +14,6 @@
 | [制度生效、追溯更正与冲突](temporal-knowledge.md) | [架构决策 09](../architecture-decisions/09-policy-lifecycle.md) | 办理采用当前已批准的适用版本，审计按原发布批次回放，均检查当前权限 |
 | [部门授权与撤权一致性](authorization-consistency.md) | [架构决策 11](../architecture-decisions/11-department-access.md) | 行安全、关系权限、授权快照与过滤召回 |
 | [过滤与必要证据](filtered-evidence.md) | [架构决策 12](../architecture-decisions/12-evidence-sufficiency.md) | 区分近邻损失、联合证据缺失和拒答风险 |
+| [问题复杂度与证据依赖](query-orchestration.md) | [架构决策 13–15](../architecture-decisions/13-query-routing.md) | 查询分解、可复算结果、全局主题和多源时限 |
 
 每篇记录注明调研日期、论文与可核查的代码版本，回答为什么需要、怎样接入、其他方案如何解决、适用边界和代价。区分已验证结果与假设。模型、依赖或评测集变更后复查结论，并链接对应测试。

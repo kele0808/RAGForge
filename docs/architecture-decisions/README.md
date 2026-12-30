@@ -22,6 +22,17 @@
 - [编号都命中仍可能答错](12-evidence-sufficiency.md)用两家客户、两款产品与日本配送例外串起第 16、20、25、27 题。说明何时补查，何时先澄清，以及为什么满 K 仍要拒答。
 - [过滤后找得全，能否证明答得对](../research/filtered-evidence.md)对照 pgvector、ACORN、SciFact、ALCE 和 Trust-Align，区分索引损失、证据漏项与回答错误。
 
+## 从用户问题到完整交付
+
+下列口径已经确认，运行时仍按 Step 13 和 Step 14 执行。章节编号与工程 Step 分开使用。
+
+| 业务问题 | 已确认的边界与后续设计 |
+| --- | --- |
+| [追问、比较与排除](13-query-routing.md) | 只有范围和排除关系都明确的受控目录允许区分目标与排除项。其他场景继续严格保护编号 |
+| [跨文档计算与全局覆盖](14-computation-and-coverage.md) | 严格正文保持原句，派生数字单独展示并可复算。必需输入缺失整答拒绝。完整枚举与主题概览分别定义范围 |
+| [多源检索与超时](15-source-orchestration.md) | 建议先声明哪些来源不可缺，再共享截止时间与费用上限。当前未接入外部检索 |
+| [论文与开源方案](../research/query-orchestration.md) | 对比 Adaptive-RAG、IRCoT、Haystack、FinQA、GraphRAG 与 gRPC 的适用范围 |
+
 ## 先看会改变架构的决定
 
 | 当前建议 | 选择依据 | 何时值得升级 |
