@@ -19,6 +19,8 @@ from rag.retrieve.rerank import FakeReranker
 from rag.retrieve.service import RetrieveService
 from rag.store.repository import NewChunk, Repository
 
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
+
 
 @pytest.fixture
 async def pending(db_session, monkeypatch):

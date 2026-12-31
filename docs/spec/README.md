@@ -55,6 +55,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 14 | [14-query-planning.md](./14-query-planning.md) | 双路查询、完整编号索引和证据覆盖 |
 | 15 | [15-chinese-retrieval.md](./15-chinese-retrieval.md) | 中文双字召回、权限过滤与词法对照实验 |
 | 16 | [16-response-visibility.md](./16-response-visibility.md) | 聊天与检索在返回前复核实际使用的证据 |
+| 17 | [17-model-egress.md](./17-model-egress.md) | 外部模型请求按用途逐项授权，默认禁止 |
 
 ## 依赖方向
 

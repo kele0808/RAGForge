@@ -81,6 +81,9 @@ async def test_openai_requires_explicit_opt_in_and_embeds_both_sides(
 
     from rag.eval import runner
 
+    monkeypatch.setattr(
+        runner.settings, "model_egress_allowed", frozenset({"evaluation"})
+    )
     monkeypatch.setattr(runner.settings, "openai_api_key", "test-key")
     factory = MagicMock()
     factory.return_value.close = AsyncMock()
@@ -124,3 +127,21 @@ async def test_same_owner_public_passage_is_invisible_and_preserved(db_session):
     )
     assert (await evaluate(db_session, data))["hit_at_1"] == 1
     assert (await db_session.scalars(select(Chunk.content))).all() == ["private"]
+
+
+async def test_business_permissions_do_not_authorize_paid_evaluation(monkeypatch):
+    from unittest.mock import Mock
+
+    from rag.eval import runner
+
+    monkeypatch.setattr(runner.settings, "openai_api_key", "offline")
+    monkeypatch.setattr(
+        runner.settings,
+        "model_egress_allowed",
+        frozenset({"document_embedding", "query_embedding"}),
+    )
+    factory = Mock()
+    monkeypatch.setattr(runner, "AsyncOpenAI", factory)
+    with pytest.raises(runner.EvaluationInputError, match="evaluation"):
+        await evaluate(Mock(in_transaction=lambda: False), DATA, openai=True)
+    factory.assert_not_called()

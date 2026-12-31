@@ -55,13 +55,20 @@ async def get_client(request: Request) -> AsyncOpenAI:
     return request.app.state.client
 
 
-async def get_embedder(client: Annotated[AsyncOpenAI, Depends(get_client)]) -> Embedder:
-    return Embedder(client, settings.embedding_model, settings.embedding_dim)
+async def get_document_embedder(
+    client: Annotated[AsyncOpenAI, Depends(get_client)],
+) -> Embedder:
+    return Embedder(
+        client,
+        settings.embedding_model,
+        settings.embedding_dim,
+        purpose="document_embedding",
+    )
 
 
 async def get_pipeline(
     session: Annotated[AsyncSession, Depends(get_session)],
-    embedder: Annotated[Embedder, Depends(get_embedder)],
+    embedder: Annotated[Embedder, Depends(get_document_embedder)],
 ) -> IngestPipeline:
     return IngestPipeline(Repository(session), embedder)
 
@@ -69,8 +76,14 @@ async def get_pipeline(
 async def get_retrieve_service(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
-    embedder: Annotated[Embedder, Depends(get_embedder)],
+    client: Annotated[AsyncOpenAI, Depends(get_client)],
 ) -> RetrieveService:
+    embedder = Embedder(
+        client,
+        settings.embedding_model,
+        settings.embedding_dim,
+        purpose="query_embedding",
+    )
     return RetrieveService(
         LexicalSearcher(session),
         VectorSearcher(session, embedder),

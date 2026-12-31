@@ -1,8 +1,14 @@
+from typing import Literal
+
 from pydantic import Field, IPvAnyNetwork, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+EmbeddingPurpose = Literal["document_embedding", "query_embedding", "evaluation"]
+ModelPurpose = Literal[EmbeddingPurpose, "history_rewrite", "answer_generation"]
+
 
 class Settings(BaseSettings):
+    model_egress_allowed: frozenset[ModelPurpose] = frozenset()
     openai_api_key: str = ""
     embedding_model: str = "text-embedding-3-small"
     embedding_dim: int = 1536

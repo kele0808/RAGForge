@@ -3,6 +3,7 @@
 import json
 from unittest.mock import AsyncMock
 
+import pytest
 from openai import AsyncOpenAI, DefaultAsyncHttpxClient
 from sqlalchemy import func, update
 
@@ -15,6 +16,8 @@ from rag.retrieve.rerank import FakeReranker
 from rag.retrieve.service import RetrieveService
 from rag.retrieve.vector import VectorSearcher
 from rag.store.repository import NewChunk, Repository
+
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
 
 # LangGraph and the SDK can install different HTTPX generations side by side.
 try:

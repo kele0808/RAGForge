@@ -12,6 +12,8 @@ from rag.graph import run_rag
 from rag.qa import ask
 from rag.types import Answer, AnswerStatus, ChunkHit, RetrieveRequest
 
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
+
 HISTORY = [{"role": "user", "content": "事假要提前多久"}]
 HIT = ChunkHit("c", "d", "提前一天", "a", None, 0.9)
 ANSWER = Answer("提前一天", [], AnswerStatus.UNVERIFIED)

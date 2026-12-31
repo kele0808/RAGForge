@@ -2,9 +2,13 @@ import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
+
 from rag.config import settings
 from rag.generate.answer import AnswerGenerator
 from rag.types import ChunkHit
+
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
 
 
 def hit(key, value):

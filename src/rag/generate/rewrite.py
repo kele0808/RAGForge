@@ -8,6 +8,7 @@ from openai import AsyncOpenAI
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from rag.config import settings
+from rag.egress import require_egress
 from rag.generate.completion import completion_text, parse_object
 
 Text = Annotated[str, StringConstraints(min_length=1, max_length=2000, pattern=r"\S")]
@@ -80,6 +81,7 @@ async def select_reference(
         raise ValueError("A rewrite client is required for conversation history")
 
     async with asyncio.timeout(settings.rewrite_timeout_seconds):
+        require_egress("history_rewrite")
         response = await client.chat.completions.create(
             model=settings.chat_model,
             messages=[

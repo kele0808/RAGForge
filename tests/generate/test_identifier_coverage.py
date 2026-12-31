@@ -11,6 +11,8 @@ from rag.generate.answer import AnswerGenerator
 from rag.generate.context import pack_context
 from rag.types import ChunkHit
 
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
+
 
 def generator(*selected, mode="strict"):
     model = AsyncMock()

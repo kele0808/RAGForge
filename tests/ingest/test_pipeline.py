@@ -1,33 +1,45 @@
 from pathlib import Path
 from types import SimpleNamespace
+
 import pytest
 from sqlalchemy import select
+
 from rag.config import settings
 from rag.ingest.embedder import Embedder
 from rag.ingest.pipeline import IngestPipeline
 from rag.models.document import Document
 from rag.store.repository import Repository
+
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
 REPO_DIR = Path(__file__).resolve().parents[2]
-SAMPLE = REPO_DIR / 'fixtures' / 'sample.md'
+SAMPLE = REPO_DIR / "fixtures" / "sample.md"
 MODEL = "text-embedding-3-small"
 DIM = 1536
+
+
 class FakeEmbeddings:
     async def create(self, model, input):
         class Item:
             def __init__(self, index: int) -> None:
                 self.index = index
                 self.embedding = [float(index)] * DIM
+
         class Resp:
             def __init__(self, n: int) -> None:
                 self.data = [Item(i) for i in range(n)]
+
         return Resp(len(input))
+
+
 def _pipeline(db_session) -> IngestPipeline:
     embedder = Embedder(
         client=SimpleNamespace(embeddings=FakeEmbeddings()),
         model=MODEL,
         dim=DIM,
+        purpose="document_embedding",
     )
     return IngestPipeline(repo=Repository(db_session), embedder=embedder)
+
 
 @pytest.mark.asyncio
 async def test_ingest_sample_md_md_keeps_hospital_proof(db_session):
@@ -41,7 +53,8 @@ async def test_ingest_sample_md_md_keeps_hospital_proof(db_session):
     rows = await repo.get_chunks_by_document(doc_id)
     assert len(rows) >= 2
     assert any("医院证明" in r.content for r in rows)
-    assert all(len(r.embedding) == settings.embedding_dim for r in rows )
+    assert all(len(r.embedding) == settings.embedding_dim for r in rows)
+
 
 @pytest.mark.asyncio
 async def test_ingest_empty_markdown_does_not_write(db_session, tmp_path):
@@ -53,12 +66,16 @@ async def test_ingest_empty_markdown_does_not_write(db_session, tmp_path):
         await pipe.ingest_markdown(str(empty), owner_id="kele")
     leftover = (await db_session.execute(select(Document))).scalars().all()
     assert leftover == []
+
+
 @pytest.mark.asyncio
 async def test_ingest_embed_failure_does_not_write(db_session):
     """embed 失败则整单不写库。"""
+
     class Boom:
         async def embed_text(self, texts: list[str]) -> list[list[float]]:
             raise RuntimeError("openai down")
+
     pipe = IngestPipeline(repo=Repository(db_session), embedder=Boom())
     with pytest.raises(RuntimeError, match="openai down"):
         await pipe.ingest_markdown(str(SAMPLE), owner_id="kele")

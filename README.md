@@ -114,6 +114,8 @@ Verify history ownership and redact withdrawn sensitive content before calling. 
 
 ## Private HTTP service
 
+**Upgrade requirement** — External model calls default to denied, even with an API key. Review the endpoint (including OPENAI_BASE_URL), retention and permitted inputs before setting `MODEL_EGRESS_ALLOWED` in .env. For example, `MODEL_EGRESS_ALLOWED='["document_embedding","query_embedding"]'` enables uploads and retrieval. Add `answer_generation` to send evidence and `history_rewrite` for follow-ups. Selected history can also travel with queries and answers. Denied calls return HTTP 403 `model_egress_denied`. Earlier authorized calls can incur charges. To revoke, set `[]` and restart all workers. [Data by purpose](docs/spec/17-model-egress.md).
+
 Prepare PostgreSQL with pgvector and configure DATABASE_URL and OPENAI_API_KEY. The example binds only to loopback. Assess table locking for revision 0004 before migrating large datasets. Downgrading drops upload deduplication records.
 
 ```bash
@@ -163,7 +165,7 @@ cp .env.example .env
 uv run alembic upgrade head
 ```
 
-Set `OPENAI_API_KEY` in `.env` for live embeddings. The [test fixtures](tests/conftest.py) use a separate `ragforge_test` database on localhost and truncate its document and chunk tables after database tests. Keep real data out of it.
+Live embeddings require both `OPENAI_API_KEY` and the relevant purpose in `MODEL_EGRESS_ALLOWED`. The [test fixtures](tests/conftest.py) use a separate `ragforge_test` database on localhost and truncate its document and chunk tables after database tests. Keep real data out of it.
 
 </details>
 
@@ -179,7 +181,7 @@ uv run --locked python scripts/evaluate.py --out reports/eval.csv
 
 Each run evaluates 24 questions over 120 passages from the [Chinese XQuAD subset](fixtures/NOTICE.md) in temporary tables, rolls back and appends one row. Supply matching `--golden` and `--corpus` files to change datasets. Compare the [offline baseline](reports/baseline.csv) only across compatible inputs and settings. Hit measures any match, Recall measures the fraction of labeled passages retrieved and MRR measures first-match rank.
 
-**Use `--openai` only with authorization to send all passages and queries to the configured OpenAI endpoint (including OPENAI_BASE_URL overrides) and incur embedding charges on every run.** Independently enable `--rerank` with `uv sync --extra rerank` and a cached model. Check fallback_count for missing weights or timeouts. The default proxy cannot establish production quality. See the [contract](docs/spec/12-eval.md) and [limitations](docs/research/retrieval-evaluation.md).
+For an evaluation-only process use `MODEL_EGRESS_ALLOWED='["evaluation"]'`. **Use `--openai` only with authorization to send all passages and queries to the configured OpenAI endpoint (including OPENAI_BASE_URL overrides) and incur embedding charges on every run.** Independently enable `--rerank` with `uv sync --extra rerank` and a cached model. Check fallback_count for missing weights or timeouts. The default proxy cannot establish production quality. See the [contract](docs/spec/12-eval.md) and [limitations](docs/research/retrieval-evaluation.md).
 
 ## Parent groups and context coverage
 

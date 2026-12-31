@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
+from rag.egress import EgressDenied
 from rag.generate.rewrite import InvalidRewriteError
 from rag.ingest.embedder import InvalidEmbeddingError
 from rag.ingest.formats import (
@@ -37,6 +38,7 @@ def problem(status: int, code: str, request_id: str, **headers: str) -> JSONResp
 
 
 _ERRORS = {
+    EgressDenied: (403, "model_egress_denied"),
     RequestValidationError: (422, "invalid_request"),
     UploadMismatch: (422, "idempotency_mismatch"),
     UploadConflict: (409, "upload_conflict"),

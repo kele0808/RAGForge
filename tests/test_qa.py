@@ -8,6 +8,8 @@ from rag.generate.answer import AnswerGenerator
 from rag.qa import ask
 from rag.types import ChunkHit, RetrieveRequest
 
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
+
 HIT = ChunkHit("1", "d", "病假无需医院证明。", "a.md", None, 0.9)
 SELECTION = '{"selections":[{"n":1,"unit":1}]}'
 

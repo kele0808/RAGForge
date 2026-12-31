@@ -114,6 +114,8 @@ answer = await run_rag(
 
 ## 私有 HTTP 服务
 
+**升级提示**　即使配置了密钥，默认也禁止外发。先审核端点（含 OPENAI_BASE_URL）、数据留存和输入范围，再在 .env 设置 `MODEL_EGRESS_ALLOWED`。例如 `MODEL_EGRESS_ALLOWED='["document_embedding","query_embedding"]'` 允许上传和检索。发送证据生成答案需添加 `answer_generation`，处理追问另需 `history_rewrite`。选中的用户原话也可能进入查询与生成。拒绝时返回 HTTP 403 `model_egress_denied`，之前获准的步骤可能已计费。撤销时设为 `[]` 并重启全部进程。详见[各用途数据范围](docs/spec/17-model-egress.md)。
+
 准备 PostgreSQL 和 pgvector，配置 DATABASE_URL、OPENAI_API_KEY 后运行以下命令。示例仅监听本机。部署前检查迁移 0004 的唯一索引对大表的锁影响。回退删除该列会丢失上传去重记录。
 
 ```bash
@@ -163,7 +165,7 @@ cp .env.example .env
 uv run alembic upgrade head
 ```
 
-调用真实向量模型时，在 `.env` 中设置 `OPENAI_API_KEY`。[测试环境](tests/conftest.py)固定使用本机独立的 `ragforge_test` 数据库，数据库测试结束后会清空文档表和片段表。请勿存入真实数据。
+调用真实向量模型时，需设置 `OPENAI_API_KEY` 并在 `MODEL_EGRESS_ALLOWED` 开放相应用途。[测试环境](tests/conftest.py)固定使用本机独立的 `ragforge_test` 数据库，数据库测试结束后会清空文档表和片段表。请勿存入真实数据。
 
 </details>
 
@@ -179,7 +181,7 @@ uv run --locked python scripts/evaluate.py --out reports/eval.csv
 
 默认取 [XQuAD 中文子集](fixtures/NOTICE.md) 的 24 题、120 段，在会话临时表中运行，结束回滚。用 `--golden` 和 `--corpus` 指定自己的配对文件。每次追加一行，[基线](reports/baseline.csv) 供对照。Hit 表示命中任意正例，Recall 表示覆盖的标注比例，MRR 衡量首个正例的排名。对比时核对数据摘要、模型、候选预算和回退次数。
 
-**仅当允许外发且接受费用时使用 `--openai`**。该选项会将全部评测正文和问题发送到配置的 OpenAI 服务（会读取 OPENAI_BASE_URL），每次重跑都会重新向量化。可独立添加 `--rerank`，需安装 `uv sync --extra rerank` 并事先缓存模型。模型缺失或超时会降级，查看 fallback_count。默认基线仅用于离线回归。详见[评测规范](docs/spec/12-eval.md)和[研究局限](docs/research/retrieval-evaluation.md)。
+仅用于在线评测的进程可设置 `MODEL_EGRESS_ALLOWED='["evaluation"]'`。**仅当允许外发且接受费用时使用 `--openai`**。该选项会将全部评测正文和问题发送到配置的 OpenAI 服务（会读取 OPENAI_BASE_URL），每次重跑都会重新向量化。可独立添加 `--rerank`，需安装 `uv sync --extra rerank` 并事先缓存模型。模型缺失或超时会降级，查看 fallback_count。默认基线仅用于离线回归。详见[评测规范](docs/spec/12-eval.md)和[研究局限](docs/research/retrieval-evaluation.md)。
 
 ## 父子切分与上下文评测
 

@@ -1,6 +1,11 @@
 """Batch embeddings with strict provider response validation."""
 
+from typing import get_args
+
 from openai import AsyncOpenAI
+
+from rag.config import EmbeddingPurpose
+from rag.egress import require_egress
 
 _BATCH_SIZE = 64
 _FLOAT32_MAX = 3.4028234663852886e38
@@ -11,7 +16,13 @@ class InvalidEmbeddingError(ValueError):
 
 
 class Embedder:
-    def __init__(self, client: AsyncOpenAI, model: str, dim: int) -> None:
+    def __init__(
+        self, client: AsyncOpenAI, model: str, dim: int, *, purpose: EmbeddingPurpose
+    ) -> None:
+        # A chat grant must never authorize embedding, even for direct callers.
+        if purpose not in get_args(EmbeddingPurpose):
+            raise ValueError("Invalid embedding purpose")
+        self._purpose = purpose
         self.client = client
         self.model = model
         self.dim = dim
@@ -23,6 +34,7 @@ class Embedder:
         vectors = []
         for start in range(0, len(texts), _BATCH_SIZE):
             batch = texts[start : start + _BATCH_SIZE]
+            require_egress(self._purpose)
             response = await self.client.embeddings.create(
                 model=self.model, input=batch
             )

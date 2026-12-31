@@ -4,11 +4,14 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
+import pytest
 from pydantic import IPvAnyNetwork
 
 from rag.api.deps import get_client
 from rag.config import settings
 from rag.main import create_app
+
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
 
 
 async def test_gateway_to_postgres_round_trip(db_session, monkeypatch):

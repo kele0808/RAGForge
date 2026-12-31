@@ -14,6 +14,8 @@ from rag.main import create_app
 from rag.models.document import Document
 from rag.retrieve.rerank import FakeReranker
 
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
+
 
 @pytest.fixture
 async def documents(db_session, monkeypatch):
@@ -232,3 +234,55 @@ async def test_comparison_requires_both_authorized_tickets(documents):
     assert (await client.delete("/documents/" + b)).status_code == 204
     assert (await client.post("/chat", json=data)).json()["status"] == "no_evidence"
     assert create.await_count == 1
+
+
+async def test_egress_is_checked_per_operation_and_replay_is_local(
+    documents, monkeypatch
+):
+    http, model = documents
+    embed = model.embeddings.create
+    chat = model.chat.completions.create
+    monkeypatch.setattr(settings, "semantic_chunking", True)
+
+    def allow(*purposes):
+        monkeypatch.setattr(settings, "model_egress_allowed", frozenset(purposes))
+
+    def denied(response):
+        assert response.status_code == 403
+        assert response.json() == {
+            "code": "model_egress_denied",
+            "request_id": response.headers["x-request-id"],
+        }
+
+    async def upload():
+        return await http.post(
+            "/documents", files={"file": ("private.md", b"private.\n\npolicy.")}
+        )
+
+    allow("query_embedding", "evaluation")
+    denied(await upload())
+    embed.assert_not_called()
+    allow("document_embedding")
+    first = await upload()
+    assert first.status_code == 201
+    embed.reset_mock()
+    denied(await http.post("/retrieve", json={"query": "private"}))
+    allow()
+    assert (await upload()).json() == first.json()
+    embed.assert_not_called()
+
+    allow("query_embedding")
+    question = {"question": "private"}
+    history = [{"role": "user", "content": "sensitive"}]
+    allow("query_embedding", "answer_generation")
+    denied(await http.post("/chat", json=dict(question, history=history)))
+    embed.assert_not_called()
+    allow("query_embedding", "history_rewrite")
+    denied(await http.post("/chat", json=question))
+    embed.assert_awaited_once()
+    chat.assert_not_called()
+    allow()
+    assert (await http.get("/ready")).status_code == 200
+    assert (
+        await http.delete("/documents/" + first.json()["document_id"])
+    ).status_code == 204

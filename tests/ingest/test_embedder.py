@@ -5,6 +5,8 @@ import pytest
 from rag.config import settings
 from rag.ingest.embedder import Embedder
 
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
+
 MODEL = "text-embedding-3-small"
 DIM = 1536
 
@@ -31,7 +33,9 @@ class FakeEmbeddings:
 def _embedder(fake: FakeEmbeddings | None = None) -> tuple[Embedder, FakeEmbeddings]:
     fake = fake or FakeEmbeddings()
     client = SimpleNamespace(embeddings=fake)
-    return Embedder(client=client, model=MODEL, dim=DIM), fake
+    return Embedder(
+        client=client, model=MODEL, dim=DIM, purpose="document_embedding"
+    ), fake
 
 
 @pytest.mark.asyncio
@@ -76,6 +80,7 @@ async def test_embed_texts_rejects_wrong_dim():
         client=SimpleNamespace(embeddings=BadEmbedding()),
         model=MODEL,
         dim=DIM,
+        purpose="document_embedding",
     )
     with pytest.raises(ValueError, match="dim"):
         await embedder.embed_text(["hello"])
@@ -90,7 +95,9 @@ async def test_batch_requires_exactly_one_vector_per_index(indices):
         SimpleNamespace(index=index, embedding=[1.0] * DIM) for index in indices
     ]
     with pytest.raises(ValueError):
-        await Embedder(client, MODEL, DIM).embed_text(["a", "b"])
+        await Embedder(client, MODEL, DIM, purpose="document_embedding").embed_text(
+            ["a", "b"]
+        )
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), "1", 1e300, True])
@@ -102,4 +109,6 @@ async def test_vector_must_fit_pgvector(value):
         SimpleNamespace(index=0, embedding=[value] * DIM)
     ]
     with pytest.raises(ValueError):
-        await Embedder(client, MODEL, DIM).embed_text(["a"])
+        await Embedder(client, MODEL, DIM, purpose="document_embedding").embed_text(
+            ["a"]
+        )

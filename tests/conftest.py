@@ -53,3 +53,23 @@ def pytest_collection_modifyitems(
     for item in items:
         if item.get_closest_marker("slow"):
             item.add_marker(skip)
+
+
+@pytest.fixture
+def mock_model_permissions(monkeypatch):
+    """Opt in only suites exercising simulated business model calls."""
+    from rag.config import settings
+
+    monkeypatch.setattr(settings, "openai_api_key", "")
+    monkeypatch.setattr(
+        settings,
+        "model_egress_allowed",
+        frozenset(
+            {
+                "document_embedding",
+                "query_embedding",
+                "history_rewrite",
+                "answer_generation",
+            }
+        ),
+    )

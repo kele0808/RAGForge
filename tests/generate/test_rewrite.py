@@ -6,6 +6,8 @@ import pytest
 
 from rag.generate.rewrite import InvalidRewriteError, rewrite_question
 
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
+
 HISTORY = [
     {"role": "user", "content": "事假要提前多久？"},
     {"role": "assistant", "content": "请假要提前一天。"},

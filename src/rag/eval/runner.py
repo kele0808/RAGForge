@@ -121,14 +121,20 @@ async def evaluate(
         or settings.embedding_dim != EMBEDDING_DIM
     ):
         raise EvaluationInputError("Unsupported production embedding configuration")
+    if openai and "evaluation" not in settings.model_egress_allowed:
+        raise EvaluationInputError("MODEL_EGRESS_ALLOWED must include evaluation")
     if session.in_transaction():
         raise EvaluationInputError("Evaluation requires its own session")
-    client = AsyncOpenAI(api_key=settings.openai_api_key) if openai else None
+    client = (
+        AsyncOpenAI(api_key=settings.openai_api_key, max_retries=0) if openai else None
+    )
     rows = []
     fallbacks = 0
     try:
         encoder = (
-            Embedder(client, settings.embedding_model, EMBEDDING_DIM)
+            Embedder(
+                client, settings.embedding_model, EMBEDDING_DIM, purpose="evaluation"
+            )
             if client is not None
             else CharacterEncoder()
         )

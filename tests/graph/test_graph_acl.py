@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
 from sqlalchemy import func, update
 
 from rag.config import settings
@@ -15,6 +16,8 @@ from rag.retrieve.service import RetrieveService
 from rag.retrieve.vector import VectorSearcher
 from rag.store.repository import NewChunk, Repository
 from rag.types import ChunkHit
+
+pytestmark = pytest.mark.usefixtures("mock_model_permissions")
 
 
 def _model(content):

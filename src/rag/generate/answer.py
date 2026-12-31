@@ -4,6 +4,7 @@ from typing import Literal
 
 from openai import AsyncOpenAI
 
+from rag.egress import require_egress
 from rag.generate.citations import (
     SelectionResponse,
     compatible_answer,
@@ -70,6 +71,7 @@ class AnswerGenerator:
                     "schema": SelectionResponse.model_json_schema(),
                 },
             }
+        require_egress("answer_generation")
         response = await self.client.chat.completions.create(
             model=self.chat_model,
             messages=messages,
