@@ -2,11 +2,13 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from rag.api.deps import GraphRunner, get_graph_runner
+from rag.api.deps import GraphRunner, get_graph_runner, get_session
 from rag.generate.rewrite import Conversation, Turn
+from rag.retrieve.acl import bind_read_scope
 from rag.types import Answer
 
 router = APIRouter()
@@ -19,9 +21,14 @@ class ChatInput(Conversation):
 @router.post("/chat")
 async def chat(
     request: Request,
+    response: Response,
     data: ChatInput,
+    session: Annotated[AsyncSession, Depends(get_session)],
     runner: Annotated[GraphRunner, Depends(get_graph_runner)],
 ) -> Answer:
+    response.headers["X-Retrieval-Scope"] = bind_read_scope(
+        session, request.state.user_id, has_history=bool(data.history)
+    )
     return await runner(
         user_id=request.state.user_id, question=data.question, history=data.history
     )

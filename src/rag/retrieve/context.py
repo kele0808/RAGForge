@@ -49,7 +49,7 @@ class ContextReader:
 
     async def matches_snapshot(self, hits: Sequence[ChunkHit], *, user_id: str) -> bool:
         """Check all disclosed fields against a fresh READ COMMITTED statement."""
-        visibility = visible_clause(user_id)
+        visibility = visible_clause(user_id, self.session)
         if not hits:
             return True
         # Select scalar columns so the identity map cannot return stale objects.
@@ -74,7 +74,7 @@ class ContextReader:
         self, hits: list[ChunkHit], *, user_id: str, verify_identifiers: bool = False
     ) -> list[list[ChunkHit]]:
         """One statement rechecks visibility and reads all siblings in source order."""
-        visibility = visible_clause(user_id)
+        visibility = visible_clause(user_id, self.session)
         if not hits:
             return []
         seed = aliased(Chunk)

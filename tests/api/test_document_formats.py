@@ -3,49 +3,13 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-import httpx
 import pytest
-from pydantic import IPvAnyNetwork
 from sqlalchemy import func, select
 
-from rag.api.deps import get_client
 from rag.config import settings
-from rag.main import create_app
 from rag.models.document import Document
-from rag.retrieve.rerank import FakeReranker
 
 pytestmark = pytest.mark.usefixtures("mock_model_permissions", "directory")
-
-
-@pytest.fixture
-async def documents(db_session, monkeypatch):
-    monkeypatch.setattr(settings, "trusted_gateways", [IPvAnyNetwork("127.0.0.1")])
-    monkeypatch.setattr(settings, "max_binary_upload_bytes", 5 * 1024 * 1024)
-    monkeypatch.setattr(settings, "max_upload_bytes", 256 * 1024)
-    monkeypatch.setattr(settings, "api_requests_per_minute", 60)
-    app = create_app()
-    model = AsyncMock()
-
-    async def embeddings(model, input):
-        return SimpleNamespace(
-            data=[
-                SimpleNamespace(index=i, embedding=[1.0] * settings.embedding_dim)
-                for i in range(len(input))
-            ]
-        )
-
-    model.embeddings.create.side_effect = embeddings
-    app.dependency_overrides[get_client] = lambda: model
-    async with (
-        app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app),
-            base_url="http://test",
-            headers={"X-Authenticated-User": "alice", "Idempotency-Key": "attempt1"},
-        ) as client,
-    ):
-        app.state.reranker = FakeReranker()
-        yield client, model
 
 
 async def test_mixed_scan_rolls_back_and_pdf_retry_is_citable(

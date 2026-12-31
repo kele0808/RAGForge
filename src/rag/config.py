@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     chat_model: str = "gpt-4o-mini"
 
+    department_sharing_enabled: bool = False
     han_bigram_enabled: bool = False
 
     rerank_model: str = "BAAI/bge-reranker-base"

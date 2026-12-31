@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
@@ -6,6 +7,7 @@ from pydantic import IPvAnyNetwork
 
 from rag.api.deps import (
     authenticate_principal,
+    get_client,
     get_graph_runner,
     get_pipeline,
     get_retrieve_service,
@@ -13,6 +15,7 @@ from rag.api.deps import (
 )
 from rag.config import settings
 from rag.main import create_app
+from rag.retrieve.rerank import FakeReranker
 
 
 @pytest.fixture
@@ -29,6 +32,7 @@ def app(monkeypatch):
         get_pipeline,
     ):
         instance.dependency_overrides[dependency] = fake_dependency()
+    instance.dependency_overrides[get_session]().info = {}
     return instance
 
 
@@ -60,3 +64,34 @@ async def directory(db_session):
     )
     await db_session.commit()
     return ids
+
+
+@pytest.fixture
+async def documents(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "trusted_gateways", [IPvAnyNetwork("127.0.0.1")])
+    monkeypatch.setattr(settings, "max_binary_upload_bytes", 5 * 1024 * 1024)
+    monkeypatch.setattr(settings, "max_upload_bytes", 256 * 1024)
+    monkeypatch.setattr(settings, "api_requests_per_minute", 60)
+    app = create_app()
+    model = AsyncMock()
+
+    async def embeddings(model, input):
+        return SimpleNamespace(
+            data=[
+                SimpleNamespace(index=i, embedding=[1.0] * settings.embedding_dim)
+                for i in range(len(input))
+            ]
+        )
+
+    model.embeddings.create.side_effect = embeddings
+    app.dependency_overrides[get_client] = lambda: model
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers={"X-Authenticated-User": "alice", "Idempotency-Key": "attempt1"},
+        ) as client,
+    ):
+        app.state.reranker = FakeReranker()
+        yield client, model

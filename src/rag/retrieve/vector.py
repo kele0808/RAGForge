@@ -41,7 +41,7 @@ class VectorSearcher:
         """Batch paid inputs, then execute the vector scans on one session serially."""
         if any(not route.text.strip() for route in routes):
             raise ValueError("Query must not be empty")
-        visibility = visible_clause(user_id)
+        visibility = visible_clause(user_id, self.session)
         vectors = await self.embedder.embed_text([route.text for route in routes])
         if len(vectors) != len(routes):
             raise InvalidEmbeddingError("Expected one vector per query route")

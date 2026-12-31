@@ -114,6 +114,8 @@ answer = await run_rag(
 
 ## 私有 HTTP 服务
 
+**部门共享默认关闭**。按 [0011 部署说明](docs/spec/19-department-sharing.md) 分离管理员和业务权限后，在获批环境设置 `DEPARTMENT_SHARING_ENABLED=true`。检索和单轮问答可读取获准的部门资料。带历史的问答仅查个人资料，客户端应展示 `X-Retrieval-Scope` 表示的检索范围。
+
 **0010 升级要求**　迁移前停写并排空旧服务。每个组织成员使用独立且不可复用的网关标识，未登记或已停用均拒绝访问。旧资料默认对 HTTP 隔离，管理员核验含删除记录的完整清单后才能绑定。详见[目录授权与切换](docs/spec/18-principal-directory.md)。
 
 **升级提示**　即使配置了密钥，默认也禁止外发。先审核端点（含 OPENAI_BASE_URL）、数据留存和输入范围，再在 .env 设置 `MODEL_EGRESS_ALLOWED`。例如 `MODEL_EGRESS_ALLOWED='["document_embedding","query_embedding"]'` 允许上传和检索。发送证据生成答案需添加 `answer_generation`，处理追问另需 `history_rewrite`。选中的用户原话也可能进入查询与生成。拒绝时返回 HTTP 403 `model_egress_denied`，之前获准的步骤可能已计费。撤销时设为 `[]` 并重启全部进程。详见[各用途数据范围](docs/spec/17-model-egress.md)。

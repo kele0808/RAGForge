@@ -74,7 +74,7 @@ class LexicalSearcher:
                 rank.label("score"),
             )
             .join(Document, Document.id == Chunk.document_id)
-            .where(visible_clause(user_id))
+            .where(visible_clause(user_id, self.session))
             .where(predicate)
             .order_by(rank.desc())
             .limit(top_k)

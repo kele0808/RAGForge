@@ -36,7 +36,9 @@ async def db_session(_migrated_test_db):
             yield session
     finally:
         async with engine.begin() as conn:
-            await conn.execute(text("TRUNCATE documents, chunks, principals CASCADE"))
+            await conn.execute(
+                text("TRUNCATE documents, chunks, principals, departments CASCADE")
+            )
         await engine.dispose()
 
 
