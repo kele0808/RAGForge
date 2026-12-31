@@ -134,3 +134,35 @@ async def test_read_requires_current_authority(
     await db_session.execute(text(withdraw), share)
     await db_session.commit()
     assert (await search(http)).json()["hits"] == []
+
+
+async def test_database_scope_without_application_predicates(
+    share, runtime_url, monkeypatch
+):
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+    from rag.retrieve.acl import bind_read_scope
+    from rag.store.row_security import bind_transactions
+
+    monkeypatch.setattr(settings, "department_sharing_enabled", True)
+    actor = f"principal/{share['reader']}"
+    engine = create_async_engine(runtime_url, pool_size=1, max_overflow=0)
+    try:
+        for history in (False, True):
+            async with AsyncSession(engine) as session:
+                bind_transactions(session, actor)
+                bind_read_scope(session, actor, has_history=history)
+                for table in ("documents", "chunks"):
+                    assert await session.scalar(
+                        text(f"SELECT count(*) FROM {table}")
+                    ) == int(not history)
+                # Read access must never authorize mutation through the definer.
+                assert not await session.scalar(
+                    text("SELECT public.withdraw_document(:doc)"), share
+                )
+                await session.commit()
+                assert await session.scalar(text("SELECT count(*) FROM chunks")) == int(
+                    not history
+                )
+    finally:
+        await engine.dispose()

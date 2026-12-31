@@ -101,3 +101,93 @@ async def test_invalid_provider_batch_rolls_back_and_can_retry(db_session, monke
         retry = await http.post("/documents", files=files)
         assert retry.status_code == 201
         assert retry.json()["chunk_count"] == 2
+
+
+async def test_shared_service_refuses_migration_login(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "department_sharing_enabled", True)
+    monkeypatch.setattr(
+        settings,
+        "database_url",
+        db_session.bind.url.render_as_string(hide_password=False),
+    )
+    app = create_app()
+    with pytest.raises(RuntimeError, match="row security"):
+        async with app.router.lifespan_context(app):
+            pytest.fail("privileged service started")
+
+
+async def test_shared_service_accepts_restricted_login(monkeypatch):
+    monkeypatch.setattr(settings, "department_sharing_enabled", True)
+    app = create_app()
+    async with app.router.lifespan_context(app):
+        assert app.state.sessions is not None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "GRANT INSERT ON public.department_members TO {}",
+        "GRANT UPDATE(active) ON public.principals TO {}",
+        "REVOKE EXECUTE ON FUNCTION public.upload_withdrawn(text[]) FROM {}",
+        "REVOKE SELECT ON public.legacy_bindings FROM {}",
+    ],
+)
+async def test_unsafe_directory_or_incomplete_role_refused(
+    db_session, monkeypatch, runtime_url, change
+):
+    from sqlalchemy import text
+    from sqlalchemy.engine import make_url
+
+    monkeypatch.setattr(settings, "department_sharing_enabled", True)
+    login = make_url(runtime_url).username
+    assert login.startswith("rag_test_api_") and login.isidentifier()
+    await db_session.execute(text(change.format(login)))
+    await db_session.commit()
+    try:
+        app = create_app()
+        with pytest.raises(RuntimeError, match="row security"):
+            async with app.router.lifespan_context(app):
+                pytest.fail("unsafe or incomplete role accepted")
+    finally:
+        inverse = (
+            change.replace("GRANT ", "REVOKE ").replace(" TO ", " FROM ")
+            if change.startswith("GRANT")
+            else change.replace("REVOKE ", "GRANT ").replace(" FROM ", " TO ")
+        )
+        await db_session.execute(text(inverse.format(login)))
+        await db_session.commit()
+
+
+async def test_replay_count_uses_same_snapshot_as_document(documents, db_session):
+    import psycopg
+    from sqlalchemy import event
+    from sqlalchemy.orm import Session
+
+    from rag.models.document import Document
+
+    http, model = documents
+    files = {"file": ("a.md", b"private")}
+    first = await http.post("/documents", files=files)
+    assert first.status_code == 201
+    withdrawn = []
+
+    def withdraw(session, row):
+        # Commit on a different connection after ORM materialization and before
+        # any subsequent count statement. READ COMMITTED must not mix snapshots.
+        if isinstance(row, Document) and not withdrawn:
+            url = db_session.bind.url.set(drivername="postgresql")
+            with psycopg.connect(url.render_as_string(hide_password=False)) as conn:
+                conn.execute(
+                    "UPDATE documents SET deleted_at=now() WHERE id=%s", (row.id,)
+                )
+            withdrawn.append(row.id)
+
+    event.listen(Session, "loaded_as_persistent", withdraw)
+    try:
+        replay = await http.post("/documents", files=files)
+    finally:
+        event.remove(Session, "loaded_as_persistent", withdraw)
+    assert withdrawn
+    assert replay.json() == first.json()
+    assert (await http.post("/documents", files=files)).status_code == 409
+    model.embeddings.create.assert_awaited_once()

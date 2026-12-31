@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rag.config import settings
 from rag.models.chunk import Chunk
 from rag.models.document import Document
-from rag.store.directory import owned_by, verify_writer
+from rag.store.directory import owned_by, principal_id, verify_writer
 
 
 @dataclass(frozen=True)
@@ -77,6 +77,17 @@ class Repository:
         """Do not distinguish an absent document from a different owner's."""
         async with self.session.begin():
             await verify_writer(self.session, owner_id)
+            actor = principal_id(owner_id)
+            if actor is not None:
+                # A scoped runtime cannot UPDATE tables directly. The function
+                # checks the transaction identity and only changes deleted_at.
+                return bool(
+                    await self.session.scalar(
+                        select(func.public.withdraw_document(document_id)).where(
+                            func.public.rag_actor() == actor
+                        )
+                    )
+                )
             result = await self.session.scalar(
                 update(Document)
                 .where(

@@ -1,12 +1,12 @@
 # 研究落地与实施顺序
 
-[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 19](../spec/19-department-sharing.md)
+[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 20](../spec/20-row-security.md)
 
 题号对应业务问题，覆盖表示已评估，不能说明功能全部可用。状态只描述证据列中的交付范围。每次改动先找相关行，复核研究结论、适用条件、对照实现和未解决风险。评审时同步更新代码、测试、限制与下一步。模型、授权、数据分布或费用变化也触发重评。
 
 ## 建议的实施顺序
 
-1. **当前权限与证据**。Step 16 先解决已能复现的出口失效。Step 17 增加部署级用途许可。Step 18 接入不可复用的组织主体。Step 19 支持可选的直接部门只读。下一步补行安全和资料审核。身份无法唯一绑定时保持关闭。
+1. **当前权限与证据**。Step 16 先解决已能复现的出口失效。Step 17 增加部署级用途许可。Step 18 接入不可复用的组织主体。Step 19 支持可选的直接部门只读。Step 20 为受限业务账号增加文档与切片行安全。下一步补资料审核。身份无法唯一绑定时保持关闭。
 2. **受控资料与业务判断**。以不可变来源、签发和有效期为前提，先做单一制度范围，再接排除查询、完整证据组和可复算结果。表格输入必须先解决结构与来源位置。
 3. **贯穿每次发布**。在放量前补齐脱敏诊断、独立人工标注、分路评估和成本核算。不能等到全部功能开发完才接入观测。
 4. **按证据升级**。过滤损失、跨语言漏召回、换模、全局汇总、视觉检索、缓存与多源接入分别验证收益和退出条件。未满足条件时保留现有路径。
@@ -18,14 +18,14 @@
 | [有限候选精排](cross-encoder-rerank.md) | 部分落地 | 5,6 | [Step 7](../spec/07-rerank.md) · [限流与回退](../../src/rag/retrieve/service.py) · [测试](../../tests/retrieve/test_service.py) | 生产负载下核对超时后占槽、满载回退和长尾，未校准前不调并发 |
 | [可核验引文](extractive-citations.md) | 部分落地 | 9,10,25 | [Step 8](../spec/08-citations.md) · [原句绑定](../../src/rag/generate/citations.py) · [测试](../../tests/generate/test_citations.py) | 原句仍可能属于错误主体。受控回答需再验证条件和例外 |
 | [追问与澄清](conversational-retrieval.md) | 部分落地 | 8 | [Step 9](../spec/09-graph.md) · [选轮](../../src/rag/generate/rewrite.py) · [测试](../../tests/generate/test_rewrite.py) | Step 13 已收紧选轮。共享前需证明历史归属和当前阅读权 |
-| [身份与重试](private-http-api.md) | 部分落地 | 3,4,22 | [Step 18](../spec/18-principal-directory.md) · [目录](../../src/rag/store/directory.py) · [绑定与重放](../../tests/api/test_document_formats.py) · [Step 10](../spec/10-api.md) · [网关](../../src/rag/api/boundary.py) · [测试](../../tests/api/test_lifecycle.py) | 已兼容一对一旧键及删除记录。混合归属继续隔离 |
+| [身份与重试](private-http-api.md) | 部分落地 | 3,4,22 | [重放快照](../../src/rag/store/uploads.py) · [Step 18](../spec/18-principal-directory.md) · [目录](../../src/rag/store/directory.py) · [绑定与重放](../../tests/api/test_document_formats.py) · [Step 10](../spec/10-api.md) · [网关](../../src/rag/api/boundary.py) · [测试](../../tests/api/test_lifecycle.py) | 已兼容一对一旧键及删除记录。混合归属继续隔离 |
 | [文档解析](document-parsing.md) | 部分落地 | 1,32 | [Step 11](../spec/11-parsers.md) · [文字提取](../../src/rag/ingest/formats.py) · [测试](../../tests/api/test_document_formats.py) | 正文混在图片且只有页码可提取时仍可能漏页，正式发布前核对原件 |
 | [检索评测](retrieval-evaluation.md) | 部分落地 | 11,13 | [Step 12](../spec/12-eval.md) · [排名指标](../../src/rag/eval/metrics.py) · [测试](../../tests/eval/test_metrics.py) | 换模型或切分时重映射证据。补充拒答与澄清的独立人工标注 |
 | [证据管线](evidence-pipeline.md) | 部分落地 | 8,18,19,28 | [Step 13](../spec/13-evidence-pipeline.md) · [父子切分](../../src/rag/ingest/hierarchy.py) · [测试](../../tests/ingest/test_hierarchy.py) | 语义边界可选。FAQ 与长文混排、近重复挤占时按文种比较覆盖与成本 |
 | [查询分路](query-planning.md) | 部分落地 | 7,8,26,29 | [Step 14](../spec/14-query-planning.md) · [原问与编号](../../src/rag/retrieve/planning.py) · [测试](../../tests/retrieve/test_query_plan.py) | 未启用 HyDE。私有术语优先核验词表，跨语言扩展前验证主体和否定不漂移 |
 | [中文双字](chinese-retrieval.md) | 按需启用 | 5,7,16,29 | [Step 15](../spec/15-chinese-retrieval.md) · [词法召回](../../src/rag/retrieve/lexical.py) · [测试](../../tests/retrieve/test_chinese.py) | 拆分追问有退化，保留默认关闭。生产语料验证延迟和写放大后再评审 |
 | [制度时效](temporal-knowledge.md) | 待实施 | 2,3,12 | [业务口径](../architecture-decisions/09-policy-lifecycle.md) · [发布批次](../architecture-decisions/10-policy-integration.md) | 接入签发权限、原件和业务日期，区分办理、审计及安全撤回 |
-| [授权一致性](authorization-consistency.md) | 部分落地 | 4,22,31 | [Step 19](../spec/19-department-sharing.md) · [读范围](../../src/rag/retrieve/acl.py) · [共享回归](../../tests/api/test_department_sharing.py) · [角色验证](../../tests/store/department_roles.sql) · [Step 18](../spec/18-principal-directory.md) · [目录](../../src/rag/store/directory.py) · [绑定与重放](../../tests/api/test_document_formats.py) · [Step 17](../spec/17-model-egress.md) · [用途检查](../../src/rag/egress.py) · [外发回归](../../tests/api/test_document_formats.py) · [Step 16](../spec/16-response-visibility.md) · [复查](../../src/rag/retrieve/context.py) · [并发回归](../../tests/api/test_response_visibility.py) · [共享提案](../architecture-decisions/11-department-access.md) | 已有所有者、证据快照复核和部署级外发许可。已有单轮部门共享，待补行安全、历史溯源和租户级出域策略 |
+| [授权一致性](authorization-consistency.md) | 部分落地 | 4,22,31 | [Step 20](../spec/20-row-security.md) · [事务身份](../../src/rag/store/row_security.py) · [隔离](../../tests/store/test_row_security.py) · [Step 19](../spec/19-department-sharing.md) · [读范围](../../src/rag/retrieve/acl.py) · [共享回归](../../tests/api/test_department_sharing.py) · [角色验证](../../tests/store/department_roles.sql) · [Step 18](../spec/18-principal-directory.md) · [目录](../../src/rag/store/directory.py) · [绑定与重放](../../tests/api/test_document_formats.py) · [Step 17](../spec/17-model-egress.md) · [用途检查](../../src/rag/egress.py) · [外发回归](../../tests/api/test_document_formats.py) · [Step 16](../spec/16-response-visibility.md) · [复查](../../src/rag/retrieve/context.py) · [并发回归](../../tests/api/test_response_visibility.py) · [共享提案](../architecture-decisions/11-department-access.md) | 已有所有者、证据快照复核和部署级外发许可。已有单轮部门共享，待补历史溯源和租户级出域策略 |
 | [过滤与证据](filtered-evidence.md) | 待实施 | 9,16,20,25,27 | [扫描与必要证据](../architecture-decisions/12-evidence-sufficiency.md) | 先区分精确近邻损失与业务缺证，再决定迭代扫描。否定与客户模板需受控属性 |
 | [查询编排](query-orchestration.md) | 待实施 | 8,14,20,26,30,33 | [路由](../architecture-decisions/13-query-routing.md) · [计算与汇总](../architecture-decisions/14-computation-and-coverage.md) · [多源](../architecture-decisions/15-source-orchestration.md) | 可信全集支持排除和穷举后再开放。计算需公式与引文，实时源需时限和读取授权 |
 | [索引生命周期](index-lifecycle.md) | 待实施 | 3,17,31 | [作业恢复](../architecture-decisions/16-ingestion-recovery.md) · [分代迁移](../architecture-decisions/17-index-generations.md) | 长作业与换模前落实接管、增量捕获、删除对账及回退检查 |

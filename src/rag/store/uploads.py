@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from hashlib import sha256
 from uuid import UUID
 
-from sqlalchemy import BigInteger, func, literal, select
+from sqlalchemy import BigInteger, Text, cast, func, literal, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.models.chunk import Chunk
@@ -51,15 +52,30 @@ async def reserve_upload(
         )
         if legacy is not None:
             keys.append(sha256(legacy.encode() + b"\0" + key.encode()).hexdigest())
-    doc = await session.scalar(
-        select(Document)
+    # A withdrawal between two READ COMMITTED statements would hide the
+    # chunks but leave a stale success. Read replay metadata in one snapshot.
+    chunk_count = (
+        select(func.count())
+        .select_from(Chunk)
+        .where(Chunk.document_id == Document.id)
+        .correlate(Document)
+        .scalar_subquery()
+    )
+    result = await session.execute(
+        select(Document, chunk_count)
         .where(owned_by(owner_id), Document.upload_key.in_(keys))
         .execution_options(populate_existing=True)
     )
-    if doc is None:
+    replay = result.one_or_none()
+    if replay is None:
         # Revocation can also hide a replay. Do not interpret it as new work.
         if scope is not None:
             await require_active(session, owner_id)
+            # RLS hides tombstones, but their keys must remain reserved.
+            if await session.scalar(
+                select(func.public.upload_withdrawn(cast(keys, ARRAY(Text))))
+            ):
+                raise UploadConflict
         return Document(
             principal_id=scope,
             source=source,
@@ -68,11 +84,9 @@ async def reserve_upload(
             upload_key=digest.hex(),
             upload_fingerprint=fingerprint,
         )
+    doc, count = replay
     if doc.deleted_at is not None or doc.status != "ready":
         raise UploadConflict
     if doc.upload_fingerprint != fingerprint:
         raise UploadMismatch
-    count = await session.scalar(
-        select(func.count()).select_from(Chunk).where(Chunk.document_id == doc.id)
-    )
-    return UploadResult(doc.id, count or 0)
+    return UploadResult(doc.id, count)

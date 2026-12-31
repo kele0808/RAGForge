@@ -114,6 +114,8 @@ Verify history ownership and redact withdrawn sensitive content before calling. 
 
 ## Private HTTP service
 
+**Migration 0012** enables row security for documents and chunks. Use separate DATABASE_URL values for migrations and the API. [Grant runtime privileges](docs/spec/20-row-security.md) before starting the service. Shared deployments reject privileged or incomplete logins. Integration tests create a temporary login in the isolated test cluster.
+
 **Department sharing** defaults off. After [0011 and role setup](docs/spec/19-department-sharing.md), enable `DEPARTMENT_SHARING_ENABLED=true` only for approved deployments. Retrieval and single-turn chat may include department documents. Chat with history searches private documents only. Show users the scope from `X-Retrieval-Scope`.
 
 **Breaking change in 0010** — Drain legacy services before migration. Register a unique, non-reusable gateway subject per tenant membership. Unknown or disabled subjects are denied. Old documents remain isolated from HTTP until an administrator verifies the complete manifest including deleted rows. [Directory grants and cutover](docs/spec/18-principal-directory.md).

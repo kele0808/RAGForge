@@ -75,3 +75,43 @@ def mock_model_permissions(monkeypatch):
             }
         ),
     )
+
+
+@pytest.fixture(scope="session")
+def runtime_url(_migrated_test_db):
+    """Exercise the actual API privileges on a disposable local login."""
+    import secrets
+
+    import psycopg
+    from psycopg import sql
+
+    name = "rag_test_api_" + secrets.token_hex(8)
+    password = secrets.token_hex(24)
+    role = sql.Identifier(name)
+    with psycopg.connect(_TEST_DB_URL.replace("+asyncpg", ""), autocommit=True) as conn:
+        conn.execute(
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                role, sql.Literal(password)
+            )
+        )
+        try:
+            conn.execute(
+                sql.SQL(
+                    "GRANT SELECT, INSERT ON public.documents, public.chunks TO {}"
+                ).format(role)
+            )
+            conn.execute(
+                sql.SQL(
+                    "GRANT SELECT ON public.principals, public.legacy_bindings TO {}"
+                ).format(role)
+            )
+            conn.execute(
+                sql.SQL(
+                    "GRANT EXECUTE ON FUNCTION public.department_documents(uuid), public.lock_active_principal(uuid), public.rag_actor(), public.upload_withdrawn(text[]), public.withdraw_document(uuid) TO {}"
+                ).format(role)
+            )
+            yield _TEST_DB_URL.replace("rag:rag@", f"{name}:{password}@")
+        finally:
+            # This generated role owns no application objects. Release its grants.
+            conn.execute(sql.SQL("DROP OWNED BY {}").format(role))
+            conn.execute(sql.SQL("DROP ROLE {}").format(role))

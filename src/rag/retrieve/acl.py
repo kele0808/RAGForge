@@ -7,8 +7,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from rag.config import settings
 from rag.models.document import Document
 from rag.store.directory import owned_by, principal_id
-
-_READER = "department_reader"
+from rag.store.row_security import DEPARTMENT_READER as _READER
 
 
 def bind_read_scope(session: AsyncSession, user_id: str, *, has_history: bool) -> str:

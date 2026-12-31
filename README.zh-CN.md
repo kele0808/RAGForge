@@ -114,6 +114,8 @@ answer = await run_rag(
 
 ## 私有 HTTP 服务
 
+**0012 升级要求**　文档和切片启用行级安全。迁移与 API 分别注入独立的 DATABASE_URL，启动前按[运行账号说明](docs/spec/20-row-security.md)配置权限。开启部门共享时会拒绝特权账号或缺少必要授权的账号。集成测试会在隔离测试集群创建临时登录。
+
 **部门共享默认关闭**。按 [0011 部署说明](docs/spec/19-department-sharing.md) 分离管理员和业务权限后，在获批环境设置 `DEPARTMENT_SHARING_ENABLED=true`。检索和单轮问答可读取获准的部门资料。带历史的问答仅查个人资料，客户端应展示 `X-Retrieval-Scope` 表示的检索范围。
 
 **0010 升级要求**　迁移前停写并排空旧服务。每个组织成员使用独立且不可复用的网关标识，未登记或已停用均拒绝访问。旧资料默认对 HTTP 隔离，管理员核验含删除记录的完整清单后才能绑定。详见[目录授权与切换](docs/spec/18-principal-directory.md)。

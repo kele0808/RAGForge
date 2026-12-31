@@ -52,7 +52,8 @@ async def client(app):
 
 
 @pytest.fixture
-async def directory(db_session):
+async def directory(db_session, monkeypatch, runtime_url):
+    monkeypatch.setattr(settings, "database_url", runtime_url)
     from uuid import uuid4
 
     from rag.models.document import Principal

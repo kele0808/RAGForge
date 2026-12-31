@@ -2,7 +2,7 @@
 
 [决策索引](README.md) · [问题 04](01-ingestion-and-access.md#q04) · [问题 22](06-trust-and-abstention.md#q22) · [开源机制对比](../research/authorization-consistency.md)
 
-**已确认的共享范围**　默认私有。只有受权管理员可以向同租户部门授予只读权限，禁止转授和跨租户共享。下文是设计提案，[Step 18](../spec/18-principal-directory.md) 已接入组织主体、私有资料隔离和旧键绑定。[Step 19](../spec/19-department-sharing.md) 以默认关闭的开关支持直接部门单轮只读。[Step 16](../spec/16-response-visibility.md) 落实了两个响应出口的当前可见性及原文复查，未接入部门关系。以下[制度集成](10-policy-integration.md)、行安全及共享历史回放仍属提案。
+**已确认的共享范围**　默认私有。只有受权管理员可以向同租户部门授予只读权限，禁止转授和跨租户共享。下文是设计提案，[Step 18](../spec/18-principal-directory.md) 已接入组织主体、私有资料隔离和旧键绑定。[Step 19](../spec/19-department-sharing.md) 以默认关闭的开关支持直接部门单轮只读。[Step 16](../spec/16-response-visibility.md) 落实了两个响应出口的当前可见性及原文复查，未接入部门关系。[Step 20](../spec/20-row-security.md) 已为文档和切片启用行安全。以下[制度集成](10-policy-integration.md)及共享历史回放仍属提案。
 
 ## 调岗当天会发生什么
 

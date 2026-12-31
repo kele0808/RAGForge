@@ -63,6 +63,9 @@ async def test_retrieve_discards_entire_stale_ranking(
         # The request has already read both rows in its own open transaction.
         hits = await retrieve(service, request)
         assert [hit.content for hit in hits] == ["policy", "background"]
+        from rag.store.row_security import bind_transactions
+
+        bind_transactions(db_session, f"principal/{directory['alice']}")
         assert await Repository(db_session).soft_delete(
             doc, owner_id=f"principal/{directory['alice']}"
         )
