@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[Filtered vector retrieval and diagnostics](docs/spec/23-filtered-retrieval.md)
+
 [Package layout, import migration and quality checks](docs/spec/22-package-boundaries.md)
 
 **Hybrid search over Markdown, text-based PDFs and DOCX in PostgreSQL.** RAGForge stores text and embeddings together, searches them with PostgreSQL full-text search and pgvector, then combines the two rankings with reciprocal rank fusion (RRF).

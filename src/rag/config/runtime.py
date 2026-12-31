@@ -19,6 +19,9 @@ class Settings(BaseSettings):
 
     department_sharing_enabled: bool = False
     han_bigram_enabled: bool = False
+    vector_scan_timeout_ms: int = Field(default=0, ge=0, le=30000)
+    vector_exact_limit: int = Field(default=0, ge=0, le=4096)
+    hnsw_max_scan_tuples: int = Field(default=5000, ge=1, le=100000)
 
     rerank_model: str = "BAAI/bge-reranker-base"
     rerank_candidates: PositiveInt = 50

@@ -1,5 +1,7 @@
 # 同一个问题昨天答对，今天为什么拒答
 
+[Step 23](../spec/23-filtered-retrieval.md) 已接入可选扫描与在线请求级诊断。下文现状为设计时快照。
+
 [索引](README.md) · [第 11 题](03-evidence-and-diagnosis.md#q11) · [发布判断](22-release-decisions.md) · [研究依据](../research/operating-rag.md)
 
 **现状**　按 [b25a12b](https://github.com/kele0808/RAGForge/tree/b25a12be020ea5ef8e72ae31c9947f94e73e577f) 核对。[HTTP 边界](../../src/rag/api/boundary.py)有请求编号、路由模板、状态码与总耗时。[检索服务](../../src/rag/retrieve/service.py)可填写分路数、目标数和精排回退原因，[评测入口](../../src/rag/eval/runner.py)传入了该对象，[在线图](../../src/rag/qa/multi_turn.py)没有传入。当前无法靠一个请求编号重建每步候选。以下为诊断设计，时间分配用于值班分工，不承诺十分钟修复。

@@ -47,5 +47,7 @@ async def retrieve(
     query = RetrieveRequest(request.state.user_id, data.query, data.top_k)
     hits = await service.retrieve(query)
     if not await ContextReader(session).matches_snapshot(hits, user_id=query.user_id):
+        request.state.outcome = "snapshot_changed"
         return SearchResponse(hits=[])
+    request.state.outcome = "hits" if hits else "empty"
     return SearchResponse(hits=hits)

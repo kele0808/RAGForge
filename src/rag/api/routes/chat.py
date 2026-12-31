@@ -29,6 +29,8 @@ async def chat(
     response.headers["X-Retrieval-Scope"] = bind_read_scope(
         session, request.state.user_id, has_history=bool(data.history)
     )
-    return await runner(
+    answer = await runner(
         user_id=request.state.user_id, question=data.question, history=data.history
     )
+    request.state.outcome = answer.status.value
+    return answer

@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Protocol
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
+from rag.config import Settings, settings
 from rag.domain import ChunkHit
 from rag.providers.embeddings import InvalidEmbeddingError
 from rag.retrieve.acl import visible_clause
 from rag.retrieve.planning import Route
+from rag.retrieve.scanning import filtered_neighbors, scan_budget
 from rag.store.models import Chunk, Document
 
 
@@ -24,8 +27,11 @@ class VectorSearcher:
         embedder: QueryEncoder,
         *,
         stable_ties: bool = False,
+        config: Settings = settings,
     ) -> None:
+        self.config = config
         self.stable_ties = stable_ties
+        self.scan_paths: list[str] = []
         self.session = session
         self.embedder = embedder
 
@@ -44,10 +50,25 @@ class VectorSearcher:
         vectors = await self.embedder.embed_text([route.text for route in routes])
         if len(vectors) != len(routes):
             raise InvalidEmbeddingError("Expected one vector per query route")
-        return [
-            await self._nearest(vector, visibility, route.limit)
-            for route, vector in zip(routes, vectors, strict=True)
-        ]
+        # A zero-norm vector has undefined cosine distance (NaN in pgvector).
+        if self._adaptive and any(not any(vector) for vector in vectors):
+            raise InvalidEmbeddingError("Query vector has zero norm")
+        self.scan_paths.clear()
+        budget = (
+            scan_budget(self.session, max(route.limit for route in routes), self.config)
+            if routes and self._adaptive
+            else nullcontext()
+        )
+        results = []
+        async with budget:
+            for route, vector in zip(routes, vectors, strict=True):
+                hits = await self._nearest(vector, visibility, route.limit)
+                results.append(hits)
+        return results
+
+    @property
+    def _adaptive(self) -> bool:
+        return bool(self.config.vector_scan_timeout_ms and not self.stable_ties)
 
     async def _nearest(
         self, qvec: list[float], visibility: ColumnElement[bool], top_k: int
@@ -69,10 +90,22 @@ class VectorSearcher:
         )
 
         # Only offline exact scans need this tie-break. Keep ANN index ordering intact.
-        if self.stable_ties:
+        if self._adaptive:
+            stmt = filtered_neighbors(
+                qvec, visibility, top_k, self.config.vector_exact_limit
+            )
+        elif self.stable_ties:
             stmt = stmt.order_by(Chunk.id)
+        policy = "adaptive" if self.config.vector_exact_limit else "iterative"
+        self.scan_paths.append(
+            policy + "_started" if self._adaptive else "default_started"
+        )
         rows = (await self.session.execute(stmt)).all()
 
+        path = "default"
+        if self._adaptive:
+            path = rows[0].path if rows else policy + "_empty"
+        self.scan_paths[-1] = path
         return [
             ChunkHit(
                 chunk_id=str(row.id),

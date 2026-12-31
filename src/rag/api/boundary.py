@@ -19,6 +19,22 @@ from rag.config import settings
 logger = logging.getLogger(__name__)
 
 
+def _diagnostics(request: Request) -> str:
+    # Explicit allowlist only. Never serialize request.state or graph inputs.
+    trace = getattr(request.state, "retrieval", None)
+    if trace is None:
+        return ""
+    paths = ",".join(request.state.scan_paths) or "none"
+    return (
+        f" outcome={getattr(request.state, 'outcome', 'unfinished')}"
+        f" retrieval_ms={trace.elapsed_ms:.1f} scan={paths}"
+        f" lexical_routes={trace.lexical_routes} vector_routes={trace.vector_routes}"
+        f" short_routes={trace.short_routes} lexical_hits={trace.lexical_hits}"
+        f" vector_hits={trace.vector_hits} fused_hits={trace.fused_hits}"
+        f" rerank={trace.rerank}"
+    )
+
+
 class RequestBudget:
     """Per-worker sliding window. A full registry never evicts a live quota."""
 
@@ -146,9 +162,10 @@ class GatewayBoundary:
         finally:
             route = getattr(scope.get("route"), "path", "unmatched")
             logger.info(
-                "request_id=%s route=%s status=%s duration_ms=%.1f",
+                "request_id=%s route=%s status=%s duration_ms=%.1f%s",
                 request_id,
                 route,
                 status,
                 (monotonic() - start) * 1000,
+                _diagnostics(request),
             )

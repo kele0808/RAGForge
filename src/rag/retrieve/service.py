@@ -7,6 +7,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from threading import BoundedSemaphore, Lock
+from time import monotonic
 from typing import Protocol, runtime_checkable
 
 from rag.config import settings
@@ -39,6 +40,12 @@ class RetrievalTrace:
     lexical_routes: int = 0
     vector_routes: int = 0
     target_count: int = 0
+    elapsed_ms: float = 0
+    rerank: str = "skipped"
+    lexical_hits: int = 0
+    vector_hits: int = 0
+    short_routes: int = 0
+    fused_hits: int = 0
 
 
 class _RerankPool:
@@ -95,7 +102,10 @@ class RetrieveService:
         vector: Searcher,
         reranker: Reranker | None,
         rrf_k: int = 60,
+        *,
+        request_trace: RetrievalTrace | None = None,
     ) -> None:
+        self.request_trace = request_trace
         self.lexical = lexical
         self.vector = vector
         self.reranker = reranker
@@ -108,7 +118,22 @@ class RetrieveService:
         recall_k: int = 50,
         trace: RetrievalTrace | None = None,
     ) -> list[ChunkHit]:
+        trace = trace or self.request_trace
+        start = monotonic()
+        try:
+            return await self._retrieve(req, recall_k, trace)
+        finally:
+            if trace is not None:
+                trace.elapsed_ms = (monotonic() - start) * 1000
+
+    async def _retrieve(
+        self, req: RetrieveRequest, recall_k: int, trace: RetrievalTrace | None
+    ) -> list[ChunkHit]:
         if trace is not None:
+            trace.rerank = "skipped"
+            trace.lexical_hits = trace.vector_hits = trace.fused_hits = (
+                trace.short_routes
+            ) = 0
             trace.fallback_reason = None
             trace.lexical_routes = trace.vector_routes = trace.target_count = 0
         if not req.user_id.strip():
@@ -134,6 +159,11 @@ class RetrieveService:
                     )
                     for route in routes
                 ]
+            if trace is not None and searcher is self.vector:
+                trace.short_routes = sum(
+                    len(group) < route.limit
+                    for group, route in zip(lists, routes, strict=True)
+                )
             # Collapse variations into a single ballot per modality. An extra
             # lexical probe must not increase its weight against vector search.
             if len(lists) == 1:
@@ -175,10 +205,16 @@ class RetrieveService:
         fused = prioritize_targets(
             fused, plan.targets, min(recall_k, settings.rerank_candidates)
         )
+        if trace is not None:
+            trace.lexical_hits = len(lex_hits)
+            trace.vector_hits = len(vec_hits)
+            trace.fused_hits = len(fused)
         if len(fused) < 2 or self.reranker is None:
             return prioritize_targets(fused, plan.targets, req.top_k)
 
         try:
+            if trace is not None:
+                trace.rerank = "started"
             ranked = await _rerank_pool().run(
                 self.reranker, plan.resolved, fused, trace
             )
@@ -192,4 +228,6 @@ class RetrieveService:
                 "Rerank failed (%s), falling back to RRF", type(exc).__name__
             )
             ranked = fused
+        if trace is not None:
+            trace.rerank = trace.fallback_reason or "success"
         return prioritize_targets(ranked, plan.targets, req.top_k)

@@ -1,5 +1,7 @@
 # 当编号都命中，回答为什么仍可能错
 
+[Step 23](../spec/23-filtered-retrieval.md) 已接入可选扫描与在线请求级诊断。下文现状为设计时快照。
+
 [决策索引](README.md) · [过滤、引文与拒答的研究依据](../research/filtered-evidence.md) · [制度版本](09-policy-lifecycle.md) · [授权边界](11-department-access.md)
 
 **状态**　设计提案。基于 [700f3d2](https://github.com/kele0808/RAGForge/tree/700f3d23733e7eda6b7d307283262bea70ae2404) 核对。保留严格模式整答拒答和逐字摘录。下文的客户目录、配送属性、业务关系与自适应扫描均未上线。

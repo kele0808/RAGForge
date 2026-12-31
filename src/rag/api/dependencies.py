@@ -17,7 +17,7 @@ from rag.providers.embeddings import Embedder
 from rag.qa import run_rag
 from rag.retrieve.context import ContextReader
 from rag.retrieve.lexical import LexicalSearcher
-from rag.retrieve.service import RetrieveService
+from rag.retrieve.service import RetrievalTrace, RetrieveService
 from rag.retrieve.vector import VectorSearcher
 from rag.store.directory import require_active, resolve_subject
 from rag.store.repository import Repository
@@ -77,10 +77,14 @@ async def get_retrieve_service(
         purpose="query_embedding",
         before_batch=partial(require_active, session, request.state.user_id),
     )
+    request.state.retrieval = RetrievalTrace()
+    vector = VectorSearcher(session, embedder)
+    request.state.scan_paths = vector.scan_paths
     return RetrieveService(
         LexicalSearcher(session),
-        VectorSearcher(session, embedder),
+        vector,
         request.app.state.reranker,
+        request_trace=request.state.retrieval,
     )
 
 

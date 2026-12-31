@@ -166,3 +166,43 @@ async def test_database_scope_without_application_predicates(
                 )
     finally:
         await engine.dispose()
+
+
+async def test_online_scan_diagnostics(share, documents, monkeypatch, caplog):
+    import asyncio
+    import logging
+
+    monkeypatch.setattr(settings, "vector_scan_timeout_ms", 3000)
+    monkeypatch.setattr(settings, "vector_exact_limit", 256)
+    monkeypatch.setattr(settings, "department_sharing_enabled", True)
+    http, _ = documents
+    with caplog.at_level(logging.INFO, logger="rag.api.boundary"):
+        search_result, chat = await asyncio.gather(
+            search(http),
+            http.post(
+                "/chat",
+                headers={"X-Authenticated-User": "bob"},
+                json={"question": "sensitive-phrase"},
+            ),
+        )
+    assert search_result.status_code == chat.status_code == 200
+    for result, status in ((search_result, "hits"), (chat, "no_evidence")):
+        lines = [
+            r.getMessage()
+            for r in caplog.records
+            if result.headers["x-request-id"] in r.getMessage()
+        ]
+        assert len(lines) == 1
+        line = lines[0]
+        assert f"outcome={status}" in line
+        assert ("scan=exact" if status == "hits" else "scan=adaptive_empty") in line
+        assert "short_routes=1" in line
+        assert "rerank=skipped" in line and "retrieval_ms=" in line
+        for private in (
+            "sensitive-phrase",
+            "private policy",
+            "reader",
+            "bob",
+            str(share["doc"]),
+        ):
+            assert private not in line
