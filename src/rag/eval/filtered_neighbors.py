@@ -82,7 +82,7 @@ async def _compare(session: AsyncSession, owner: str):
         reference = []
         for name, timeout, limit in (
             ("exact", 5000, 4096),
-            ("default", 0, 0),
+            ("iteration_off", 0, 0),
             ("iterative", 5000, 0),
             ("adaptive", 5000, 256),
         ):
@@ -114,7 +114,7 @@ async def _compare(session: AsyncSession, owner: str):
                     )
                 ).scalar_one()
             ann = _active_ann(plan[0]["Plan"])
-            expected_ann = name in ("default", "iterative") or (
+            expected_ann = name in ("iteration_off", "iterative") or (
                 name == "adaptive" and owner == "ten"
             )
             if ann != expected_ann:

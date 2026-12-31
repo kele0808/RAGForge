@@ -16,7 +16,8 @@ class Encoder:
 
 
 @pytest.mark.parametrize("limit, expected", [(2, "exact"), (1, "iterative")])
-async def test_authorized_cutover(db_session, monkeypatch, limit, expected):
+@pytest.mark.parametrize("previous", ["off", "relaxed_order"])
+async def test_authorized_cutover(db_session, monkeypatch, limit, expected, previous):
     monkeypatch.setattr(settings, "vector_scan_timeout_ms", 3000)
     monkeypatch.setattr(settings, "vector_exact_limit", limit)
     for owner, values in (("visible", [-1, 1, 0]), ("other", [1])):
@@ -28,6 +29,10 @@ async def test_authorized_cutover(db_session, monkeypatch, limit, expected):
                 for i, v in enumerate(values)
             ],
         )
+    await db_session.scalar(
+        text("SELECT set_config('hnsw.iterative_scan', :mode, true)"),
+        {"mode": previous},
+    )
     await db_session.execute(text("SET LOCAL hnsw.ef_search = 17"))
     await db_session.execute(text("SET LOCAL statement_timeout = 1500"))
     searcher = VectorSearcher(db_session, Encoder())
@@ -36,7 +41,7 @@ async def test_authorized_cutover(db_session, monkeypatch, limit, expected):
     assert searcher.scan_paths == [expected]
     assert await db_session.scalar(text("SHOW hnsw.ef_search")) == "17"
     assert await db_session.scalar(text("SHOW statement_timeout")) == "1500ms"
-    assert await db_session.scalar(text("SHOW hnsw.iterative_scan")) == "off"
+    assert await db_session.scalar(text("SHOW hnsw.iterative_scan")) == previous
 
 
 async def test_scan_deadline_is_shared(db_session, monkeypatch):

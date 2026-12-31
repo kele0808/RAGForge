@@ -15,3 +15,7 @@
 VECTOR_EXACT_LIMIT 默认 0 跳过探测，正值最多 4096。探测限制物化行数，找到足够可见行之前仍可能遍历大表。按受限账号的真实计划对照启用前后的 P95、short_routes、重合率和资源用量。退化时先关闭探测，或将超时设回 0 后重启。数据库异常或主动超时后终止请求并关闭会话，客户端取消可能使连接失效，不得继续查询。
 
 启用 rag.api.boundary 的 INFO 日志。scan 记录策略，不能证明执行器实际使用了索引。adaptive_empty 表示探测模式无返回，不能断言实际分支。short_routes 只计算少于各自限额的向量分路，空库也会计入。rerank 的 timeout、capacity、error 分别表示超时、并发已满与其他失败。按请求号关联 outcome，区分无证据、撤权与请求异常，聊天撤权仍可能归入 no_evidence。
+
+## 版本兼容评审
+
+[pgvector 1.0.0](https://github.com/pgvector/pgvector/blob/v1.0.0/CHANGELOG.md#100-2026-12-08) 默认启用 HNSW 迭代。关闭本应用扫描预算沿用部署设置。验收在 PostgreSQL 16 上覆盖 pgvector 0.8.7 和 1.0.0，预置 off 与 relaxed_order，验证返回后恢复调用方值。两套配置都执行完整测试与构建。
