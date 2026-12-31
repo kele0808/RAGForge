@@ -59,6 +59,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 18 | [18-principal-directory.md](./18-principal-directory.md) | 组织主体停用、存量隔离与显式绑定 |
 | 19 | [19-department-sharing.md](./19-department-sharing.md) | 直接成员只读，单轮共享与撤权复查 |
 | 20 | [20-row-security.md](./20-row-security.md) | 文档与切片行安全、连接复用和软删除重试 |
+| 21 | [21-document-review.md](./21-document-review.md) | 核对原件与实际解析文本 |
 
 ## 依赖方向
 

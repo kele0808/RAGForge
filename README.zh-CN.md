@@ -148,6 +148,8 @@ uv run --locked uvicorn rag.main:app --host 127.0.0.1 --port 9000 --no-proxy-hea
 
 ## 文档解析与引用
 
+[离线资料核验](docs/spec/21-document-review.md) 复用上传解析器。在受控目录中执行 `python -m rag.ingest.inspection source.pdf --out review.json`，核对全文与原件后改用 `--verify review.json` 再次验证。报告含敏感正文，核验通过不授予上传权限。
+
 本地调用 `parse_file(path)` 读取纯文本，或通过 `await pipeline.ingest_file(path, owner_id=...)` 入库。HTTP 上传只接受单个 `.md`、`.markdown`、`.pdf` 或 `.docx` 文件。二进制解析依赖 Linux 的资源限制和已安装的项目包。应用进程最多并发两个子进程，需为每个子进程预留内存。子进程不继承应用环境变量，仍应在受限容器运行并限制出网。
 
 PDF 默认最多 100 页。引文页码从 1 开始，跳过空白页时保留原页号。扫描页缺少文字层时整份返回 `422 ocr_required`，请先在可信环境完成 OCR 并复核。Word 按顺序读取正文和简单表格，页码为空。图文混排、页眉页脚、跨页表格和多栏阅读顺序需要人工核对。检测到加密或损坏时，不会用部分结果入库。

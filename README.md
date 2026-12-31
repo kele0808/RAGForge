@@ -148,6 +148,8 @@ The private schema is available at `/openapi.json`. Errors contain code and requ
 
 ## Document parsing and provenance
 
+[Offline document inspection](docs/spec/21-document-review.md) uses the upload parser. Run `python -m rag.ingest.inspection source.pdf --out review.json` in a private directory. Compare the full text with the original, then run the same command with `--verify review.json` in place of `--out review.json`. The report contains sensitive text. Verification does not authorize uploads.
+
 Use `parse_file(path)` for local text extraction or `await pipeline.ingest_file(path, owner_id=...)` for local ingestion. The upload route accepts one `.md`, `.markdown`, `.pdf` or `.docx` file. Binary parsing requires Linux resource limits and an installed package. Each application process can run two parser subprocesses concurrently. Budget memory accordingly. The workers run without the application environment. Use container isolation and egress restrictions as well.
 
 PDF citations retain one-based physical page numbers, including gaps for blank pages. The default limit is 100 pages. A detected scan without readable text rejects the entire PDF with `422 ocr_required`. Run OCR separately and verify the result. Word extraction preserves body paragraphs and simple tables in order, without assigning page numbers. Review mixed image/text pages, headers, footers, multi-column layouts and complex tables manually. Detected corruption or encryption aborts ingestion.

@@ -1,6 +1,6 @@
 # 研究落地与实施顺序
 
-[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 20](../spec/20-row-security.md)
+[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 21 离线核验](../spec/21-document-review.md)
 
 题号对应业务问题，覆盖表示已评估，不能说明功能全部可用。状态只描述证据列中的交付范围。每次改动先找相关行，复核研究结论、适用条件、对照实现和未解决风险。评审时同步更新代码、测试、限制与下一步。模型、授权、数据分布或费用变化也触发重评。
 
@@ -29,7 +29,7 @@
 | [过滤与证据](filtered-evidence.md) | 待实施 | 9,16,20,25,27 | [扫描与必要证据](../architecture-decisions/12-evidence-sufficiency.md) | 先区分精确近邻损失与业务缺证，再决定迭代扫描。否定与客户模板需受控属性 |
 | [查询编排](query-orchestration.md) | 待实施 | 8,14,20,26,30,33 | [路由](../architecture-decisions/13-query-routing.md) · [计算与汇总](../architecture-decisions/14-computation-and-coverage.md) · [多源](../architecture-decisions/15-source-orchestration.md) | 可信全集支持排除和穷举后再开放。计算需公式与引文，实时源需时限和读取授权 |
 | [索引生命周期](index-lifecycle.md) | 待实施 | 3,17,31 | [作业恢复](../architecture-decisions/16-ingestion-recovery.md) · [分代迁移](../architecture-decisions/17-index-generations.md) | 长作业与换模前落实接管、增量捕获、删除对账及回退检查 |
-| [复杂文档](document-evidence.md) | 部分落地 | 1,23,32 | [Step 17](../spec/17-model-egress.md) · [用途检查](../../src/rag/egress.py) · [外发回归](../../tests/api/test_document_formats.py) · [版面](../architecture-decisions/18-document-evidence.md) · [视觉](../architecture-decisions/19-visual-retrieval.md) · [审核](../architecture-decisions/20-untrusted-content.md) | 已有上传出域开关，逐份内容审核仍待实施。图表场景先证明位置与单位可回读，再评估视觉成本 |
+| [复杂文档](document-evidence.md) | 部分落地 | 1,23,32 | [核验材料](../spec/21-document-review.md) · [摘要](../../src/rag/ingest/review.py) · [核验回归](../../tests/ingest/test_review_material.py) · [Step 17](../spec/17-model-egress.md) · [用途检查](../../src/rag/egress.py) · [外发回归](../../tests/api/test_document_formats.py) · [版面](../architecture-decisions/18-document-evidence.md) · [视觉](../architecture-decisions/19-visual-retrieval.md) · [审核](../architecture-decisions/20-untrusted-content.md) | 已有上传出域开关和离线核验，逐份审批执行仍待实施。图表场景先证明位置与单位可回读，再评估视觉成本 |
 | [运营治理](operating-rag.md) | 待实施 | 6,11,13,15,21,24 | [诊断](../architecture-decisions/21-incident-diagnosis.md) · [发布](../architecture-decisions/22-release-decisions.md) · [缓存](../architecture-decisions/23-cache-and-cost.md) | 放量前补脱敏追踪、人工裁决与费用账本。授权失效无法可靠处理时禁用答案复用 |
 
 [默认检查](../../tests/test_research_coverage.py)验证目录覆盖、题号、文件链接和交付证据是否齐全。它不能判断证据是否充分。评审仍需逐项检查实现与研究结论是否一致。新增研究应注明日期、可核查版本、收益、代价与不采用条件，区分已有观测和假设。

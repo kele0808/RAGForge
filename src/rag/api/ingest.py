@@ -1,6 +1,5 @@
 """Synchronous document upload and owner-only soft deletion."""
 
-import re
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
@@ -22,7 +21,7 @@ from starlette.exceptions import HTTPException as FormError
 
 from rag.api.deps import get_pipeline, get_session
 from rag.api.errors import Problem
-from rag.ingest.parser import SUPPORTED, file_limit
+from rag.ingest.parser import file_limit, valid_upload_name
 from rag.ingest.pipeline import IngestPipeline
 from rag.store.repository import Repository
 
@@ -70,15 +69,9 @@ async def _read_document(request: Request) -> tuple[str, bytes]:
         if not isinstance(file, UploadFile) or len(form.multi_items()) != 1:
             raise HTTPException(422)
         name = file.filename or ""
-        suffix = Path(name).suffix.lower()
-        if (
-            suffix not in SUPPORTED
-            or not Path(name).stem.strip()
-            or len(name.encode()) > 255
-            or re.search(r"[\\/:\x00-\x1f\x7f]", name)
-        ):
+        if not valid_upload_name(name):
             raise HTTPException(400)
-        limit = file_limit(suffix)
+        limit = file_limit(Path(name).suffix.lower())
         if file.size is not None and file.size > limit:
             raise HTTPException(413)
         raw = await file.read(limit + 1)

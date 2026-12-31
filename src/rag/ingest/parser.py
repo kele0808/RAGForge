@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import signal
 import subprocess
 import sys
@@ -21,6 +22,17 @@ from rag.ingest.formats import (
 
 MARKDOWN = {".md", ".markdown"}
 SUPPORTED = MARKDOWN | {".pdf", ".docx"}
+
+
+def valid_upload_name(name: str) -> bool:
+    """Share filename admission between local reviewers and HTTP uploads."""
+    suffix = Path(name).suffix.lower()
+    return not (
+        suffix not in SUPPORTED
+        or not Path(name).stem.strip()
+        or len(name.encode()) > 255
+        or re.search(r"[\\/:\x00-\x1f\x7f]", name)
+    )
 
 
 def file_limit(suffix: str) -> int:
