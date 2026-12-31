@@ -14,6 +14,8 @@ from openai import AsyncOpenAI
 
 from rag.config import settings
 from rag.generate.answer import AnswerGenerator
+from rag.generate.citations import no_evidence
+from rag.generate.context import pack_context
 from rag.generate.rewrite import Conversation, Turn, select_reference
 from rag.graph.state import GraphInput, GraphOutput, RAGState, RequestContext
 from rag.identifiers import targets
@@ -67,9 +69,21 @@ async def _generate(state: RAGState, runtime: Runtime[RequestContext]) -> GraphO
             verify_identifiers=ctx.generator.strict
             and bool(targets(question, reference)),
         )
-        answer = await ctx.generator.generate_groups(
-            question, groups, reference=reference
+        packed = pack_context(
+            question, groups, strict=ctx.generator.strict, reference=reference
         )
+        answer = await ctx.generator.generate_packed(
+            question, packed, reference=reference
+        )
+        # Uncited context can influence selection. Skipped groups cannot.
+        if (
+            packed is not None
+            and answer.status in (AnswerStatus.EXTRACTED, AnswerStatus.UNVERIFIED)
+            and not await ctx.context_reader.matches_snapshot(
+                packed.chunks, user_id=ctx.user_id
+            )
+        ):
+            answer = no_evidence()
     else:
         # Standalone callers may inject non-SQL retrievers without a parent store.
         answer = await ctx.generator.generate(

@@ -208,3 +208,9 @@ Run `uv run alembic upgrade head` first. Migrations 0008 and 0009 install a vers
 Set `HAN_BIGRAM_ENABLED=true` and restart to add up to 32 overlapping Han pairs per lexical query. Exact identifier probes and access checks stay in place. The default is false. Restore it and restart before rolling back migrations. Test high-frequency terms and follow-ups on representative data before rollout.
 
 Run `uv run --locked python scripts/evaluate_chinese.py` for paired offline measurements. Use a new `--out` path for `scripts/evaluate.py` since the CSV now records `han_bigram_enabled`. See the [contract](docs/spec/15-chinese-retrieval.md) and [measurements and tradeoffs](docs/research/chinese-retrieval.md).
+
+## Response visibility
+
+[Step 16](docs/spec/16-response-visibility.md) checks the owner, readiness, deletion state, text, page and source in one additional SQL statement before returning evidence. A stale hit clears the entire `/retrieve` result. A change to any packed passage, including uncited background, suppresses the whole `/chat` answer with `no_evidence`. The check cannot retract model inputs or cover changes after its snapshot. Standalone graph callers need a ContextReader with a READ COMMITTED session on the primary.
+
+The [research tracker](docs/research/README.md) links 33 business questions to code, tests and remaining work. Update it with each research note and run `uv run --extra dev pytest tests/test_research_coverage.py`.

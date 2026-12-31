@@ -1,6 +1,7 @@
 """Read authorized parent groups using only ranked IDs from the retrieval snapshot."""
 
 from collections import defaultdict
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import and_, case, func, or_, select
@@ -45,6 +46,29 @@ def _adjacent_edge(direction: int):
 class ContextReader:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def matches_snapshot(self, hits: Sequence[ChunkHit], *, user_id: str) -> bool:
+        """Check all disclosed fields against a fresh READ COMMITTED statement."""
+        visibility = visible_clause(user_id)
+        if not hits:
+            return True
+        # Select scalar columns so the identity map cannot return stale objects.
+        statement = (
+            select(
+                Chunk.id, Chunk.document_id, Chunk.content, Document.source, Chunk.page
+            )
+            .join(Document, Document.id == Chunk.document_id)
+            .where(visibility, Chunk.id.in_({UUID(hit.chunk_id) for hit in hits}))
+        )
+        current = {
+            str(row.id): (str(row.document_id), row.content, row.source, row.page)
+            for row in await self.session.execute(statement)
+        }
+        return all(
+            current.get(hit.chunk_id)
+            == (hit.document_id, hit.content, hit.source, hit.page)
+            for hit in hits
+        )
 
     async def expand(
         self, hits: list[ChunkHit], *, user_id: str, verify_identifiers: bool = False

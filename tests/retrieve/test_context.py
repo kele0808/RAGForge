@@ -1,5 +1,7 @@
 """Context expansion must never trust stale content or caller-supplied ownership."""
 
+from dataclasses import replace
+from unittest.mock import patch
 from uuid import UUID
 
 from sqlalchemy import update
@@ -100,3 +102,32 @@ async def test_ambiguous_legacy_boundary_fails_closed_without_query_error(db_ses
         )
         == []
     )
+
+
+async def test_snapshot_recheck_is_batched_and_compares_all_fields(db_session):
+
+    repo = Repository(db_session)
+    doc = await repo.create_document(
+        owner_id="alice",
+        source="doc",
+        chunks=[NewChunk(name, i, [1.0] * 1536) for i, name in enumerate(("A", "B"))],
+    )
+    hits = [
+        ChunkHit(str(row.id), str(doc), row.content, "doc", None, 0.7)
+        for row in await repo.get_chunks_by_document(doc)
+    ]
+    reader = ContextReader(db_session)
+    with patch.object(db_session, "execute", wraps=db_session.execute) as execute:
+        assert await reader.matches_snapshot([], user_id="alice")
+        execute.assert_not_called()
+        assert await reader.matches_snapshot(hits, user_id="alice")
+        execute.assert_awaited_once()
+    for changed in (
+        {"source": "old"},
+        {"page": 7},
+        {"document_id": "other"},
+        {"content": "old"},
+    ):
+        stale = replace(hits[0], **changed)
+        assert not await reader.matches_snapshot([stale, *hits], user_id="alice")
+    assert not await reader.matches_snapshot(hits, user_id="bob")

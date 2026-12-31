@@ -54,6 +54,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 13 | [13-evidence-pipeline.md](./13-evidence-pipeline.md) | 受限改写、有版本的父子切分、语义边界与上下文预算 |
 | 14 | [14-query-planning.md](./14-query-planning.md) | 双路查询、完整编号索引和证据覆盖 |
 | 15 | [15-chinese-retrieval.md](./15-chinese-retrieval.md) | 中文双字召回、权限过滤与词法对照实验 |
+| 16 | [16-response-visibility.md](./16-response-visibility.md) | 聊天与检索在返回前复核实际使用的证据 |
 
 ## 依赖方向
 
@@ -64,6 +65,10 @@ ingest → embedder(text-embedding-3-small) → store
 ```
 
 后一步可以调用前一步的接口，不许反向依赖（例如 retrieve 不得 import generate）。
+
+## 研究如何进入交付
+
+每一步先查[研究落地表](../research/README.md)中相关问题，说明本步采纳哪些做法、为何暂缓其余方案以及何时重评。计划写明能证伪预期的用例。评审时核对实际代码与测试，更新状态和未解决项。新增或迁移研究文档时同步维护索引。默认测试检查覆盖和文件存在性，技术适用性与风险仍由评审判断。
 
 ## 每一步怎么用这份 spec
 

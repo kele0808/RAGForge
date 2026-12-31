@@ -28,7 +28,10 @@ from rag.types import Answer
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with AsyncExitStack() as stack:
         engine = create_async_engine(
-            settings.database_url, pool_pre_ping=True, hide_parameters=True
+            settings.database_url,
+            pool_pre_ping=True,
+            hide_parameters=True,
+            isolation_level="READ COMMITTED",  # Recheck after model work in this session.
         )
         stack.push_async_callback(engine.dispose)
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)

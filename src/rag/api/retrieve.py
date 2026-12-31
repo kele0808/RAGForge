@@ -4,9 +4,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from rag.api.deps import get_retrieve_service
+from rag.api.deps import get_retrieve_service, get_session
 from rag.generate.rewrite import Text
+from rag.retrieve.context import ContextReader
 from rag.retrieve.service import RetrieveService
 from rag.types import ChunkHit, RetrieveRequest
 
@@ -35,6 +37,10 @@ async def retrieve(
     request: Request,
     data: SearchInput,
     service: Annotated[RetrieveService, Depends(get_retrieve_service)],
+    session: Annotated[AsyncSession, Depends(get_session)],
 ) -> SearchResponse:
     query = RetrieveRequest(request.state.user_id, data.query, data.top_k)
-    return SearchResponse(hits=await service.retrieve(query))
+    hits = await service.retrieve(query)
+    if not await ContextReader(session).matches_snapshot(hits, user_id=query.user_id):
+        return SearchResponse(hits=[])
+    return SearchResponse(hits=hits)

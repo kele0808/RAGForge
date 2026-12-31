@@ -76,7 +76,7 @@
 
 **当前边界**　已有网关白名单、所有者隔离和扩展复查，未实现部门共享。
 
-[网关](../../src/rag/api/boundary.py)绑定受信身份，[可见条件](../../src/rag/retrieve/acl.py)把所有者、就绪与软删合在同一谓词。两路 SQL 只把各自读取时可见的候选交给精排。精排之后，/chat 在[上下文扩展](../../src/rag/retrieve/context.py)再次查库，无法撤回已交给精排的内容。[/retrieve](../../src/rag/api/retrieve.py)直接返回候选，不经过该复查。集中管理授权条件可以减少漏判，但网关必须把同名用户映射成全局唯一标识，当前模型也无法表达跨部门共享。
+[网关](../../src/rag/api/boundary.py)绑定受信身份，[可见条件](../../src/rag/retrieve/acl.py)把所有者、就绪与软删合在同一谓词。两路 SQL 只把各自读取时可见的候选交给精排。精排之后，/chat 在[上下文扩展](../../src/rag/retrieve/context.py)再次查库，无法撤回已交给精排的内容。[Step 16](../spec/16-response-visibility.md) 在聊天生成后复查已装入的全部证据，[/retrieve](../../src/rag/api/retrieve.py) 也在返回前核验最终候选。集中管理授权条件可以减少漏判，但网关必须把同名用户映射成全局唯一标识，当前模型也无法表达跨部门共享。
 
 **外部方案**　[RAGFlow](https://github.com/infiniflow/ragflow/blob/v0.20.5/rag/nlp/search.py)按租户索引及知识库、文档范围限制搜索，适合知识库级访问，范围来源必须可信。[OpenFGA](https://github.com/openfga/openfga)借鉴 [Zanzibar](https://research.google/pubs/pub48190/) 用关系表达群组、继承和共享，能力更强，但逐候选远程鉴权会增加延迟且造成截断损失。
 

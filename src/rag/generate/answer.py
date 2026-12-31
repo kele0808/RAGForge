@@ -11,7 +11,7 @@ from rag.generate.citations import (
     no_evidence,
 )
 from rag.generate.completion import completion_text
-from rag.generate.context import pack_context
+from rag.generate.context import PackedContext, pack_context
 from rag.identifiers import targets
 from rag.types import Answer, ChunkHit
 
@@ -48,6 +48,12 @@ class AnswerGenerator:
         packed = pack_context(
             question, groups, strict=self._strict, reference=reference
         )
+        return await self.generate_packed(question, packed, reference=reference)
+
+    async def generate_packed(
+        self, question: str, packed: PackedContext | None, *, reference: str = ""
+    ) -> Answer:
+        """Use the exact context retained by the caller for disclosure checks."""
         if packed is None:
             return no_evidence()
         snapshot, index, messages = packed.chunks, packed.index, packed.messages

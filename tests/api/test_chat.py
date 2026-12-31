@@ -1,3 +1,6 @@
+from types import SimpleNamespace
+from uuid import uuid4
+
 import httpx
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
@@ -81,9 +84,15 @@ async def test_reject_untrusted_inputs_without_echo(client, url, data):
 
 async def test_retrieve_does_not_generate(client, app):
     service = app.dependency_overrides[get_retrieve_service]()
-    service.retrieve.return_value = [ChunkHit("c", "d", "a", "a.md", 1, 0.3)]
+    chunk, doc = str(uuid4()), str(uuid4())
+    hit = ChunkHit(chunk, doc, "a", "a.md", 1, 0.3)
+    service.retrieve.return_value = [hit]
+
+    app.dependency_overrides[get_session]().execute.return_value = [
+        SimpleNamespace(id=chunk, document_id=doc, content="a", source="a.md", page=1)
+    ]
     result = await client.post("/retrieve", json={"query": "policy"})
-    assert result.json()["hits"][0]["chunk_id"] == "c"
+    assert result.json()["hits"][0]["chunk_id"] == chunk
     service.retrieve.assert_awaited_once_with(RetrieveRequest("alice", "policy", 8))
     app.dependency_overrides[get_graph_runner]().assert_not_called()
 

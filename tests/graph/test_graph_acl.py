@@ -14,6 +14,7 @@ from rag.retrieve.rerank import FakeReranker
 from rag.retrieve.service import RetrieveService
 from rag.retrieve.vector import VectorSearcher
 from rag.store.repository import NewChunk, Repository
+from rag.types import ChunkHit
 
 
 def _model(content):
@@ -86,3 +87,26 @@ async def test_compatible_mode_rechecks_acl_without_strict_identifier_gate():
     reader.expand.assert_awaited_once_with(
         [], user_id="alice", verify_identifiers=False
     )
+
+
+async def test_compatible_output_requires_only_the_packed_context(monkeypatch):
+    """Free text can depend on uncited evidence, but never on skipped groups."""
+    monkeypatch.setattr(settings, "context_max_bytes", 2048)
+    skipped = ChunkHit("s", "doc", "x" * 3000, "private", None, 0.9)
+    used = ChunkHit("u", "doc", "terms", "private", None, 0.8)
+    reader = AsyncMock()
+    reader.expand.return_value = [[skipped], [used]]
+    reader.matches_snapshot.return_value = False
+    retriever = AsyncMock()
+    retriever.retrieve.return_value = [skipped, used]
+    model = _model("private answer without citations")
+    result = await run_rag(
+        user_id="alice",
+        question="policy",
+        retriever=retriever,
+        context_reader=reader,
+        generator=AnswerGenerator(model, mode="compatible"),
+    )
+    model.chat.completions.create.assert_awaited_once()
+    reader.matches_snapshot.assert_awaited_once_with((used,), user_id="alice")
+    assert result.status == "no_evidence" and "private" not in result.text
