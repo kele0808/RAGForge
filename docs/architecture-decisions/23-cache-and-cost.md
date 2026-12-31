@@ -2,7 +2,7 @@
 
 [索引](README.md) · [第 15 题](04-computation-and-cost.md#q15) · [第 21 题](06-trust-and-abstention.md#q21) · [技术依据](../research/operating-rag.md)
 
-**设计提案**　当前没有跨请求答案缓存或费用账本。[共享客户端和精排器](../../src/rag/api/deps.py)、[复用图拓扑](../../src/rag/graph/rag_graph.py)、[上传重放](../../src/rag/store/uploads.py)解决不同的重复工作。首期保持私有答案缓存关闭，先算哪些计算可以安全省掉。
+**设计提案**　当前没有跨请求答案缓存或费用账本。[共享客户端和精排器](../../src/rag/api/lifespan.py)、[复用图拓扑](../../src/rag/qa/multi_turn.py)、[上传重放](../../src/rag/store/uploads.py)解决不同的重复工作。首期保持私有答案缓存关闭，先算哪些计算可以安全省掉。
 
 ## 用四次退票查询推演缓存边界
 

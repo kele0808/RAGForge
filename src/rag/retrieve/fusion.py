@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+
 def rrf_fuse(
-        ranked_id_lists: list[list[str]],
-        *,
-        k: int = 60,
-        top_k: int = 8,
+    ranked_id_lists: list[list[str]],
+    *,
+    k: int = 60,
+    top_k: int = 8,
 ) -> list[tuple[str, float]]:
     """
     把多路排名合成（id，rrf_score)， 分数降序，截到top_k
@@ -21,4 +22,3 @@ def rrf_fuse(
             scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (k + rank)
     ordered = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
     return ordered[:top_k]
-

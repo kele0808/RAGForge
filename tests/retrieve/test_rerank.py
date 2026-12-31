@@ -5,8 +5,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from rag.domain import ChunkHit
 from rag.retrieve.rerank import CrossEncoderReranker, FakeReranker
-from rag.types import ChunkHit
 
 MENU = ChunkHit("1", "a", "食堂菜单", "a.md", None, 0.99)
 LEAVE = ChunkHit("2", "b", "病假需要医院证明", "b.md", 2, 0.10)

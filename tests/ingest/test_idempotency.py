@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.config import settings
 from rag.ingest.pipeline import IngestPipeline
-from rag.models.document import Document
+from rag.store.models import Document
 from rag.store.repository import Repository
 from rag.store.uploads import UploadConflict, UploadMismatch
 

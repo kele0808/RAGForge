@@ -1,5 +1,5 @@
-"""Stateless multi-turn RAG entry point."""
+"""Compatibility import for existing multi-turn callers."""
 
-from rag.graph.rag_graph import run_rag
+from rag.qa import run_rag
 
 __all__ = ["run_rag"]

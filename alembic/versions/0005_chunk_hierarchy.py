@@ -1,7 +1,6 @@
 """Store optional sibling relationships without rewriting existing passages."""
 
 import sqlalchemy as sa
-
 from alembic import op
 
 revision = "0005"

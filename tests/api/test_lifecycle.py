@@ -7,7 +7,7 @@ import httpx
 import pytest
 from pydantic import IPvAnyNetwork
 
-from rag.api.deps import get_client
+from rag.api.dependencies import get_client
 from rag.config import settings
 from rag.main import create_app
 
@@ -163,7 +163,7 @@ async def test_replay_count_uses_same_snapshot_as_document(documents, db_session
     from sqlalchemy import event
     from sqlalchemy.orm import Session
 
-    from rag.models.document import Document
+    from rag.store.models import Document
 
     http, model = documents
     files = {"file": ("a.md", b"private")}

@@ -9,9 +9,9 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict
 
+from rag.domain import Answer, AnswerStatus, ChunkHit, Citation
+from rag.domain.identifiers import identifiers
 from rag.generate.completion import parse_object
-from rag.identifiers import identifiers
-from rag.types import Answer, AnswerStatus, ChunkHit, Citation
 
 logger = logging.getLogger(__name__)
 MAX_SELECTIONS = 16

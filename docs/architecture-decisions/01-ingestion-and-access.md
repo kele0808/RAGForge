@@ -32,7 +32,7 @@
 
 **当前边界**　查询检查就绪和删除状态，尚无业务有效期过滤。
 
-[Document](../../src/rag/models/document.py)有 created_at、status 和 deleted_at。[可见条件](../../src/rag/retrieve/acl.py)中的 ready 表示可读取，推不出“已批准”或“当前适用”。保持简单有利于通用文档接入，直接按上传日期排序却会让昨天补录的旧版胜出。
+[Document](../../src/rag/store/models/document.py)有 created_at、status 和 deleted_at。[可见条件](../../src/rag/retrieve/acl.py)中的 ready 表示可读取，推不出“已批准”或“当前适用”。保持简单有利于通用文档接入，直接按上传日期排序却会让昨天补录的旧版胜出。
 
 **外部方案**　[Elasticsearch 的范围查询](https://github.com/elastic/elasticsearch/blob/main/docs/reference/query-languages/query-dsl/query-dsl-range-query.md)便于按字段限定日期，依赖每次查询都明确范围。[PostgreSQL 范围类型与排斥约束](https://github.com/postgres/postgres/blob/REL_16_STABLE/doc/src/sgml/rangetypes.sgml)还可以在写入时拒绝相同业务键的生效区间重叠，代价是要先定义何时允许特例并存。
 
@@ -76,7 +76,7 @@
 
 **当前边界**　已有网关白名单、所有者隔离和扩展复查，未实现部门共享。
 
-[网关](../../src/rag/api/boundary.py)绑定受信身份，[可见条件](../../src/rag/retrieve/acl.py)把所有者、就绪与软删合在同一谓词。两路 SQL 只把各自读取时可见的候选交给精排。精排之后，/chat 在[上下文扩展](../../src/rag/retrieve/context.py)再次查库，无法撤回已交给精排的内容。[Step 16](../spec/16-response-visibility.md) 在聊天生成后复查已装入的全部证据，[/retrieve](../../src/rag/api/retrieve.py) 也在返回前核验最终候选。集中管理授权条件可以减少漏判，但网关必须把同名用户映射成全局唯一标识，当前模型也无法表达跨部门共享。
+[网关](../../src/rag/api/boundary.py)绑定受信身份，[可见条件](../../src/rag/retrieve/acl.py)把所有者、就绪与软删合在同一谓词。两路 SQL 只把各自读取时可见的候选交给精排。精排之后，/chat 在[上下文扩展](../../src/rag/retrieve/context.py)再次查库，无法撤回已交给精排的内容。[Step 16](../spec/16-response-visibility.md) 在聊天生成后复查已装入的全部证据，[/retrieve](../../src/rag/api/routes/retrieval.py) 也在返回前核验最终候选。集中管理授权条件可以减少漏判，但网关必须把同名用户映射成全局唯一标识，当前模型也无法表达跨部门共享。
 
 **外部方案**　[RAGFlow](https://github.com/infiniflow/ragflow/blob/v0.20.5/rag/nlp/search.py)按租户索引及知识库、文档范围限制搜索，适合知识库级访问，范围来源必须可信。[OpenFGA](https://github.com/openfga/openfga)借鉴 [Zanzibar](https://research.google/pubs/pub48190/) 用关系表达群组、继承和共享，能力更强，但逐候选远程鉴权会增加延迟且造成截断损失。
 

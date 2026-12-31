@@ -12,8 +12,8 @@
 
 - [x] 调研 RAGFlow、QReCC 与 MTRAG-UN，记录取舍。
 - [x] tests/generate/test_rewrite.py 先红。实现 src/rag/generate/rewrite.py，复用生成响应校验，运行 pytest -q tests/generate。
-- [x] tests/graph/test_graph.py 先红。补依赖、配置与 AnswerStatus，创建 graph/state.py、graph/rag_graph.py 和包入口。覆盖无历史、澄清、并发、取消与总时限。
-- [x] 用 tests/graph/test_graph_acl.py 验证 PostgreSQL 跨轮可见性。更新双语 README，独立评审。
+- [x] tests/qa/test_multi_turn.py 先红。补依赖、配置与 AnswerStatus，创建 graph/state.py、graph/rag_graph.py 和包入口。覆盖无历史、澄清、并发、取消与总时限。
+- [x] 用 tests/qa/test_multi_turn_acl.py 验证 PostgreSQL 跨轮可见性。更新双语 README，独立评审。
 - [x] 运行 uv run --locked --extra dev pytest -q、uv lock --check、Ruff、git diff --check。
 
 ## Review Focus

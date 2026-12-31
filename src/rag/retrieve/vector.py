@@ -6,12 +6,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
-from rag.ingest.embedder import InvalidEmbeddingError
-from rag.models.chunk import Chunk
-from rag.models.document import Document
+from rag.domain import ChunkHit
+from rag.providers.embeddings import InvalidEmbeddingError
 from rag.retrieve.acl import visible_clause
 from rag.retrieve.planning import Route
-from rag.types import ChunkHit
+from rag.store.models import Chunk, Document
 
 
 class QueryEncoder(Protocol):

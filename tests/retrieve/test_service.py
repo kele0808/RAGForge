@@ -6,10 +6,10 @@ import pytest
 from pydantic import ValidationError
 
 from rag.config import Settings, settings
+from rag.domain import ChunkHit, RetrieveRequest
 from rag.retrieve import service as service_module
 from rag.retrieve.rerank import FakeReranker
 from rag.retrieve.service import RetrieveService
-from rag.types import ChunkHit, RetrieveRequest
 
 FIRST = ChunkHit("1", "a", "menu", "a.md", None, 0.9)
 SECOND = ChunkHit("2", "b", "leave", "b.md", None, 0.2)

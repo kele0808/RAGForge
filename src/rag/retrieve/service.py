@@ -10,10 +10,10 @@ from threading import BoundedSemaphore, Lock
 from typing import Protocol, runtime_checkable
 
 from rag.config import settings
+from rag.domain import ChunkHit, RetrieveRequest
 from rag.retrieve.fusion import rrf_fuse
 from rag.retrieve.planning import Route, plan_query, prioritize_targets
 from rag.retrieve.rerank import Reranker
-from rag.types import ChunkHit, RetrieveRequest
 
 logger = logging.getLogger(__name__)
 

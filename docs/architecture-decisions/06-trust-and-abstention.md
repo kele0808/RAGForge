@@ -14,7 +14,7 @@
 
 **当前边界**　尚无共享答案缓存，不能用相似度阈值替代实体核对。
 
-[应用生命周期](../../src/rag/api/deps.py)共享连接、模型和客户端，[编排图](../../src/rag/graph/rag_graph.py)缓存拓扑，不复用其他请求的文本或答案。每次重新检索有延迟和费用，换来撤权和版本变化时少一层失效风险。上传幂等也不等同于答案缓存。
+[应用生命周期](../../src/rag/api/lifespan.py)共享连接、模型和客户端，[编排图](../../src/rag/qa/multi_turn.py)缓存拓扑，不复用其他请求的文本或答案。每次重新检索有延迟和费用，换来撤权和版本变化时少一层失效风险。上传幂等也不等同于答案缓存。
 
 **外部方案**　[GPTCache 适配器](https://github.com/zilliztech/GPTCache/blob/main/gptcache/adapter/adapter.py)先找候选再做相似度判定，能覆盖同义问题，阈值无法表达全部业务约束。[vLLM 前缀缓存](https://github.com/vllm-project/vllm/blob/main/docs/features/automatic_prefix_caching.md)重用输入计算，仍重新生成，降低直接发错答案的风险，但省不掉检索与解码。
 
@@ -34,7 +34,7 @@
 
 **当前边界**　已有所有者过滤，未实现组织授权、数据库行安全或时序隔离。
 
-[网关边界](../../src/rag/api/boundary.py)要求直接对端在白名单，且只有一个有效身份头。[可见谓词](../../src/rag/retrieve/acl.py)和[父段读取](../../src/rag/retrieve/context.py)分别执行授权。[图](../../src/rag/graph/rag_graph.py)禁用自动追踪，降低日志外泄风险。上传嵌入、查询向量化、历史改写和回答生成仍可能向外部模型发送文本。/retrieve 也会向量化原问，/chat 还可能发送包含历史的组合问。调用方传入的历史没有服务端归属证明，扩展复查也不能撤回已发送内容。现有限流按进程与用户计算，多副本没有共享配额。
+[网关边界](../../src/rag/api/boundary.py)要求直接对端在白名单，且只有一个有效身份头。[可见谓词](../../src/rag/retrieve/acl.py)和[父段读取](../../src/rag/retrieve/context.py)分别执行授权。[图](../../src/rag/qa/multi_turn.py)禁用自动追踪，降低日志外泄风险。上传嵌入、查询向量化、历史改写和回答生成仍可能向外部模型发送文本。/retrieve 也会向量化原问，/chat 还可能发送包含历史的组合问。调用方传入的历史没有服务端归属证明，扩展复查也不能撤回已发送内容。现有限流按进程与用户计算，多副本没有共享配额。
 
 **外部方案**　[PostgreSQL RLS](https://github.com/postgres/postgres/blob/REL_16_STABLE/doc/src/sgml/ddl.sgml)让漏写过滤的 SQL 也受策略限制，表所有者、超级用户和 BYPASSRLS 角色需另管。[OpenFGA](https://github.com/openfga/openfga)擅长跨服务关系授权，代价是同步撤权、关系查询和本地过滤投影的一致性。
 

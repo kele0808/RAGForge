@@ -4,7 +4,8 @@ from typing import Literal
 
 from openai import AsyncOpenAI
 
-from rag.egress import require_egress
+from rag.domain import Answer, ChunkHit
+from rag.domain.identifiers import targets
 from rag.generate.citations import (
     SelectionResponse,
     compatible_answer,
@@ -13,8 +14,7 @@ from rag.generate.citations import (
 )
 from rag.generate.completion import completion_text
 from rag.generate.context import PackedContext, pack_context
-from rag.identifiers import targets
-from rag.types import Answer, ChunkHit
+from rag.providers.egress import require_egress
 
 
 class AnswerGenerator:

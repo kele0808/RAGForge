@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
-from rag.models.document import Document, Principal
+from rag.store.models import Document, Principal
 
 # Slash cannot occur in a gateway header. Only the directory issues scoped IDs.
 _PREFIX = "principal/"

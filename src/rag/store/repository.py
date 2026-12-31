@@ -7,9 +7,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.config import settings
-from rag.models.chunk import Chunk
-from rag.models.document import Document
 from rag.store.directory import owned_by, principal_id, verify_writer
+from rag.store.models import Chunk, Document
 
 
 @dataclass(frozen=True)

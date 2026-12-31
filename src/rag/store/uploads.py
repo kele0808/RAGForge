@@ -8,9 +8,8 @@ from sqlalchemy import BigInteger, Text, cast, func, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from rag.models.chunk import Chunk
-from rag.models.document import Document, LegacyBinding
 from rag.store.directory import owned_by, principal_id, require_active
+from rag.store.models import Chunk, Document, LegacyBinding
 
 
 class UploadConflict(Exception):

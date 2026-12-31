@@ -1,7 +1,7 @@
 """Coverage requires the correct source interval, not a matching answer string."""
 
+from rag.domain import ChunkHit
 from rag.eval.context_coverage import Span, benchmark, covered
-from rag.types import ChunkHit
 
 
 def test_location_and_document_must_match():

@@ -60,13 +60,16 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 19 | [19-department-sharing.md](./19-department-sharing.md) | 直接成员只读，单轮共享与撤权复查 |
 | 20 | [20-row-security.md](./20-row-security.md) | 文档与切片行安全、连接复用和软删除重试 |
 | 21 | [21-document-review.md](./21-document-review.md) | 核对原件与实际解析文本 |
+| 22 | [22-package-boundaries.md](./22-package-boundaries.md) | 目录职责、依赖边界与自动检查 |
 
 ## 依赖方向
 
 ```text
-api → graph → generate
-            → retrieve → store → PostgreSQL
-ingest → embedder(text-embedding-3-small) → store
+api → qa → generate
+         → retrieve → store → PostgreSQL
+api → ingest → store
+ingest / retrieve / generate → providers
+跨模块数据契约 → domain
 ```
 
 后一步可以调用前一步的接口，不许反向依赖（例如 retrieve 不得 import generate）。

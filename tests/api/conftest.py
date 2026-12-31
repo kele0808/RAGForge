@@ -5,7 +5,7 @@ import httpx
 import pytest
 from pydantic import IPvAnyNetwork
 
-from rag.api.deps import (
+from rag.api.dependencies import (
     authenticate_principal,
     get_client,
     get_graph_runner,
@@ -56,7 +56,7 @@ async def directory(db_session, monkeypatch, runtime_url):
     monkeypatch.setattr(settings, "database_url", runtime_url)
     from uuid import uuid4
 
-    from rag.models.document import Principal
+    from rag.store.models import Principal
 
     ids = {subject: uuid4() for subject in ("alice", "bob")}
     db_session.add_all(

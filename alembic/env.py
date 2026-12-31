@@ -1,11 +1,10 @@
 from logging.config import fileConfig
 
+from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from alembic import context
 from rag.config import settings
-from rag.models import chunk  # noqa: F401  触发 Chunk 注册
-from rag.models.document import Base  # 触发 Document 注册
+from rag.store.models import Base
 
 # Alembic Config
 config = context.config

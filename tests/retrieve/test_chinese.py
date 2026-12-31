@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import text
 
 from rag.config import settings
-from rag.models.document import Document
 from rag.retrieve.lexical import LexicalSearcher
+from rag.store.models import Document
 from rag.store.repository import NewChunk, Repository
 
 

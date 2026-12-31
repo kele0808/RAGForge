@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from rag.config import settings
-from rag.models.document import Document
 from rag.store.directory import owned_by, principal_id
+from rag.store.models import Document
 from rag.store.row_security import DEPARTMENT_READER as _READER
 
 

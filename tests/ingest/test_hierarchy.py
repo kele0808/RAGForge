@@ -6,11 +6,11 @@ import pytest
 from sqlalchemy import func, select
 
 from rag.config import settings
-from rag.ingest.embedder import InvalidEmbeddingError
 from rag.ingest.formats import DocumentTooLarge, Section
 from rag.ingest.hierarchy import plan_chunks
 from rag.ingest.pipeline import IngestPipeline
-from rag.models.document import Document
+from rag.providers.embeddings import InvalidEmbeddingError
+from rag.store.models import Document
 from rag.store.repository import Repository
 
 
@@ -143,7 +143,7 @@ async def test_short_groups_skip_semantic_work_and_small_tails_stay_attached(
 
 @pytest.mark.parametrize("token", ["ADX-1570", "ADX-157.1", "ALT-ADX-157", "ADX-157B"])
 async def test_hard_limit_cannot_invent_shorter_ticket(token):
-    from rag.identifiers import identifiers
+    from rag.domain.identifiers import identifiers
 
     for cut in range(1, len(token)):
         text = "文" * (800 - cut) + token + "正文"

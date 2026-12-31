@@ -38,7 +38,7 @@ BM25 与余弦相似度量纲不同，余弦也可能为负，直接相加会让
 
 **外部方案**　[Passage Re-ranking with BERT](https://arxiv.org/abs/1901.04085)和 [Sentence Transformers](https://github.com/huggingface/sentence-transformers/blob/main/examples/sentence_transformer/applications/retrieve_rerank/README.md)只联合编码有限候选，交互更细，代价随候选数量和长度增加。[FlagEmbedding](https://github.com/FlagOpen/FlagEmbedding)有分层、压缩重排器，能降低计算量，但换模型需要重新确定截断与质量边界。
 
-**为什么这样选**　先区分冷启动、推理与请求排队。[聊天端点](../../src/rag/api/chat.py)一次返回整答，无法从 HTTP 整答时间推导模型 TTFT。高并发多副本共享 GPU 时优先独立推理进程、全局配额和有界微批。直通必须以错过例外条款的代价来校准，不能只看 RRF 分差。
+**为什么这样选**　先区分冷启动、推理与请求排队。[聊天端点](../../src/rag/api/routes/chat.py)一次返回整答，无法从 HTTP 整答时间推导模型 TTFT。高并发多副本共享 GPU 时优先独立推理进程、全局配额和有界微批。直通必须以错过例外条款的代价来校准，不能只看 RRF 分差。
 
 **何时采用**　精排名额用尽或等待超时时回退 RRF，后台推理真正结束才释放并发名额。
 
@@ -54,7 +54,7 @@ BM25 与余弦相似度量纲不同，余弦也可能为负，直接相加会让
 
 **当前边界**　精确编号校验仅支持字母、连字符和数字的组合，未覆盖该下划线错误码。
 
-[编号语法](../../src/rag/identifiers.py)、[提取函数](../../alembic/versions/0006_identifier_extraction.py)、[表达式索引](../../alembic/versions/0007_identifier_index.py)和[查询规划](../../src/rag/retrieve/planning.py)共同保护 ASCII 字母、单连字符和数字。保留前导零，最多两路额外探测，最终引文仍核验全部目标。这个窄语法易审计，ERR_50219 即使被普通全文召回也没有同样保证。
+[编号语法](../../src/rag/domain/identifiers.py)、[提取函数](../../alembic/versions/0006_identifier_extraction.py)、[表达式索引](../../alembic/versions/0007_identifier_index.py)和[查询规划](../../src/rag/retrieve/planning.py)共同保护 ASCII 字母、单连字符和数字。保留前导零，最多两路额外探测，最终引文仍核验全部目标。这个窄语法易审计，ERR_50219 即使被普通全文召回也没有同样保证。
 
 **外部方案**　[Lucene KeywordAnalyzer](https://github.com/apache/lucene/blob/main/lucene/analysis/common/src/java/org/apache/lucene/analysis/core/KeywordAnalyzer.java)将整个字段视作一个词，[Elasticsearch term](https://github.com/elastic/elasticsearch/blob/main/docs/reference/query-languages/query-dsl/query-dsl-term-query.md)对精确字段查值。专用字段定位稳定，无法自动找到埋在正文中的编号。[RAGFlow 词项扩展](https://github.com/infiniflow/ragflow/blob/v0.20.5/rag/nlp/query.py)能缓解别名漏召回，也会引入歧义。
 

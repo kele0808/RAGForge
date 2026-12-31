@@ -2,7 +2,7 @@ from uuid import uuid4
 
 import pytest
 
-from rag.api.deps import get_pipeline
+from rag.api.dependencies import get_pipeline
 from rag.store.uploads import UploadConflict, UploadMismatch, UploadResult
 
 KEY = {"Idempotency-Key": "key1"}

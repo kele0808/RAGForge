@@ -1,7 +1,6 @@
 """Persist per-owner upload identities without changing existing documents."""
 
 import sqlalchemy as sa
-
 from alembic import op
 
 revision = "0004"

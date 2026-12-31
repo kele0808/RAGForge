@@ -36,7 +36,7 @@ async def test_exact_route_handles_mixed_script_and_crossed_tokens(db_session):
     ],
 )
 async def test_sql_and_application_agree(db_session, value, expected):
-    from rag.identifiers import identifiers
+    from rag.domain.identifiers import identifiers
 
     stored = await db_session.scalar(
         text("SELECT public.rag_identifiers_v1(:value)"), {"value": value}

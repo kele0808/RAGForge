@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[Package layout, import migration and quality checks](docs/spec/22-package-boundaries.md)
+
 **Hybrid search over Markdown, text-based PDFs and DOCX in PostgreSQL.** RAGForge stores text and embeddings together, searches them with PostgreSQL full-text search and pgvector, then combines the two rankings with reciprocal rank fusion (RRF).
 
 ## Why combine two rankings?
@@ -99,7 +101,9 @@ from rag.graph import run_rag
 answer = await run_rag(
     user_id=authenticated_user_id,
     question="What about sick leave?",
-    history=[{"role": "user", "content": "How much notice does personal leave require?"}],
+    history=[
+        {"role": "user", "content": "How much notice does personal leave require?"}
+    ],
     retriever=retriever,
     generator=AnswerGenerator(client),
     rewrite_client=client,
@@ -223,4 +227,4 @@ Run `uv run --locked python scripts/evaluate_chinese.py` for paired offline meas
 
 [Step 16](docs/spec/16-response-visibility.md) checks the owner, readiness, deletion state, text, page and source in one additional SQL statement before returning evidence. A stale hit clears the entire `/retrieve` result. A change to any packed passage, including uncited background, suppresses the whole `/chat` answer with `no_evidence`. The check cannot retract model inputs or cover changes after its snapshot. Standalone graph callers need a ContextReader with a READ COMMITTED session on the primary.
 
-The [research tracker](docs/research/README.md) links 33 business questions to code, tests and remaining work. Update it with each research note and run `uv run --extra dev pytest tests/test_research_coverage.py`.
+The [research tracker](docs/research/README.md) links 33 business questions to code, tests and remaining work. Update it with each research note and run `uv run --extra dev pytest tests/architecture/test_research_coverage.py`.

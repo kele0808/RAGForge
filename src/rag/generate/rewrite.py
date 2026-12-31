@@ -8,8 +8,8 @@ from openai import AsyncOpenAI
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from rag.config import settings
-from rag.egress import require_egress
 from rag.generate.completion import completion_text, parse_object
+from rag.providers.egress import require_egress
 
 Text = Annotated[str, StringConstraints(min_length=1, max_length=2000, pattern=r"\S")]
 _INSTRUCTIONS = (

@@ -36,8 +36,8 @@
 - Modify: `src/rag/retrieve/lexical.py`
 - Modify: `src/rag/retrieve/vector.py`
 - Modify: `src/rag/retrieve/service.py`
-- Modify: `src/rag/qa.py` — `ask(..., user_id=...)`
-- Modify: `src/rag/types.py` — `RetrieveRequest`
+- Modify: `src/rag/qa/single_turn.py` — `ask(..., user_id=...)`
+- Modify: `src/rag/domain/retrieval.py` — `RetrieveRequest`
 - Create: `tests/retrieve/test_acl.py`
 
 本步**不**新建表、不写 Alembic。`owner_id` 第 2 步已经有了。
@@ -52,6 +52,7 @@ class RetrieveRequest:
     query: str
     top_k: int = 8
 
+
 # acl.py
 def visible_clause(user_id: str):
     """本步：owner_id == user_id AND status = 'ready' AND deleted_at IS NULL。
@@ -61,6 +62,7 @@ def visible_clause(user_id: str):
         Document.status == "ready",
         Document.deleted_at.is_(None),
     )
+
 
 # service.py
 class RetrieveService:

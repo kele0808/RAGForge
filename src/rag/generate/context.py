@@ -5,9 +5,9 @@ from dataclasses import dataclass
 from openai.types.chat import ChatCompletionMessageParam
 
 from rag.config import settings
+from rag.domain import ChunkHit
 from rag.generate.citations import EvidenceIndex
 from rag.generate.prompt import build_prompt
-from rag.types import ChunkHit
 
 
 @dataclass(frozen=True)

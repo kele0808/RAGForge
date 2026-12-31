@@ -21,8 +21,8 @@
 - Create: `pyproject.toml`
 - Create: `.env.example`
 - Create: `src/rag/__init__.py`
-- Create: `src/rag/config.py`
-- Create: `tests/test_config.py`  # 对应 `src/rag/config.py`
+- Create: `src/rag/config/runtime.py`
+- Create: `tests/config/test_settings.py`  # 对应 `src/rag/config/runtime.py`
 - Modify: `.gitignore`（若还没有 `.env`、`.venv/`、`__pycache__/`）
 
 不要在这一步创建 ingest / retrieve / api 的空文件。没有用到的模块先不建。
@@ -64,7 +64,7 @@ pythonpath = ["src"]
 Produces:
 
 ```python
-# src/rag/config.py
+# src/rag/config/runtime.py
 class Settings(BaseSettings):
     openai_api_key: str = ""
     embedding_model: str = "text-embedding-3-small"
@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://rag:rag@localhost:5432/ragforge"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
 
 settings = Settings()
 ```
@@ -95,10 +96,11 @@ DATABASE_URL=postgresql+asyncpg://rag:rag@localhost:5432/ragforge
 
 ## 测试
 
-Create: `tests/test_config.py`
+Create: `tests/config/test_settings.py`
 
 ```python
 from rag.config import Settings
+
 
 def test_default_embedding_is_text_embedding_3_small():
     s = Settings(openai_api_key="sk-test")
@@ -110,7 +112,7 @@ def test_default_embedding_is_text_embedding_3_small():
 - [ ] **先跑，确认失败**（此时还没有 `rag.config`）
 
 ```bash
-pytest tests/test_config.py -v
+pytest tests/config/test_settings.py -v
 ```
 
 Expected: `ModuleNotFoundError: No module named 'rag'` 或 import 失败。
@@ -119,7 +121,7 @@ Expected: `ModuleNotFoundError: No module named 'rag'` 或 import 失败。
 - [ ] **再跑，确认通过**
 
 ```bash
-pytest tests/test_config.py -v
+pytest tests/config/test_settings.py -v
 ```
 
 Expected: `1 passed`
@@ -135,7 +137,7 @@ python -c "from rag.config import settings; print(settings.embedding_model, sett
 ## Commit
 
 ```bash
-git add pyproject.toml .env.example src/rag/__init__.py src/rag/config.py tests/test_config.py
+git add pyproject.toml .env.example src/rag/__init__.py src/rag/config/runtime.py tests/config/test_settings.py
 git commit -m "$(cat <<'EOF'
 Add Python package scaffold and embedding config.
 

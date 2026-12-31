@@ -112,7 +112,7 @@ async def test_paid_mode_rejects_empty_key_before_sql(monkeypatch):
 async def test_same_owner_public_passage_is_invisible_and_preserved(db_session):
     from sqlalchemy import select
 
-    from rag.models.chunk import Chunk
+    from rag.store.models import Chunk
     from rag.store.repository import NewChunk, Repository
 
     vector = (await CharacterEncoder().embed_text(["private"]))[0]

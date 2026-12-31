@@ -1,8 +1,8 @@
 import json
 
+from rag.domain import ChunkHit
 from rag.generate.citations import EvidenceIndex
 from rag.generate.prompt import build_prompt
-from rag.types import ChunkHit
 
 
 def test_data_cannot_add_messages_or_supply_source_metadata():

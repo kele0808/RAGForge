@@ -3,14 +3,18 @@ Revision ID: 0001
 Revises:
 Create Date: 2026-09-05
 """
-from alembic import op
+
 import sqlalchemy as sa
+from alembic import op
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import TSVECTOR, UUID
+
 revision = "0001"
 down_revision = None
 branch_labels = None
 depends_on = None
+
+
 def upgrade() -> None:
     # 必须最先启用扩展，后面才能用 vector 类型
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
@@ -53,6 +57,8 @@ def upgrade() -> None:
         "CREATE INDEX ix_chunks_embedding "
         "ON chunks USING hnsw (embedding vector_cosine_ops)"
     )
+
+
 def downgrade() -> None:
     op.execute("DROP INDEX IF EXISTS ix_chunks_embedding")
     op.drop_index("ix_chunks_document_id", table_name="chunks")

@@ -23,10 +23,10 @@
 - Create: `src/rag/generate/__init__.py`
 - Create: `src/rag/generate/prompt.py`
 - Create: `src/rag/generate/answer.py`
-- Create: `src/rag/qa.py` — 组合函数，供命令行/测试调用，**还不是** LangGraph
+- Create: `src/rag/qa/single_turn.py` — 组合函数，供命令行/测试调用，**还不是** LangGraph
 - Create: `tests/retrieve/test_vector.py`
 - Create: `tests/generate/test_prompt.py`
-- Create: `tests/test_qa.py`
+- Create: `tests/qa/test_single_turn.py`
 - Modify: `pyproject.toml` 如需：无新强制依赖（OpenAI 已有）
 
 第 4 步不要创建 `acl.py` / `fusion.py` / `lexical.py` / `graph/`。
@@ -43,21 +43,27 @@ class ChunkHit:
     page: int | None
     score: float  # cosine similarity, higher is better
 
+
 class VectorSearcher:
     def __init__(self, session: AsyncSession, embedder: Embedder): ...
 
     async def search(self, query: str, *, top_k: int = 8) -> list[ChunkHit]:
         """Embed query with the SAME model, then pgvector cosine KNN."""
 
+
 def build_prompt(question: str, chunks: list[ChunkHit]) -> str: ...
+
 
 class AnswerGenerator:
     def __init__(self, client: openai.AsyncOpenAI, chat_model: str = "gpt-4o-mini"): ...
 
     async def generate(self, question: str, chunks: list[ChunkHit]) -> str: ...
 
+
 # qa.py
-async def ask(question: str, *, retriever: VectorSearcher, generator: AnswerGenerator) -> str:
+async def ask(
+    question: str, *, retriever: VectorSearcher, generator: AnswerGenerator
+) -> str:
     hits = await retriever.search(question, top_k=8)
     return await generator.generate(question, hits)
 ```
@@ -152,21 +158,20 @@ await client.chat.completions.create(
 ## 模块边界
 
 ```text
-retrieve/vector.py  → store, ingest.embedder
-generate/*          → retrieve 的 ChunkHit（可把 ChunkHit 放到 src/rag/types.py）
-qa.py               → retrieve + generate
+retrieve/vector.py  → store, providers.embeddings
+generate/*          → retrieve 的 ChunkHit（可把 ChunkHit 放到 src/rag/domain/retrieval.py）
+qa/single_turn.py               → retrieve + generate
 ```
 
-如果 `ChunkHit` 被两处使用，本步允许新建 `src/rag/types.py` 防止循环 import。推荐现在就建：
+如果 `ChunkHit` 被两处使用，本步允许新建 `src/rag/domain/retrieval.py` 防止循环 import。推荐现在就建：
 
 ```python
-# src/rag/types.py
+# src/rag/domain/retrieval.py
 @dataclass(frozen=True)
-class ChunkHit:
-    ...
+class ChunkHit: ...
 ```
 
-retrieve 和 generate 都从 `rag.types` 导入。
+retrieve 和 generate 都从 `rag.domain` 导入。
 
 ## 常见坑
 

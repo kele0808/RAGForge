@@ -3,13 +3,13 @@ from dataclasses import asdict
 
 import pytest
 
+from rag.domain import ChunkHit
 from rag.generate.citations import (
     EvidenceIndex,
     bind_citations,
     compatible_answer,
     parse_citation_numbers,
 )
-from rag.types import ChunkHit
 
 FIRST = ChunkHit(
     "first",

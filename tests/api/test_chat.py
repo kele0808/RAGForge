@@ -5,11 +5,11 @@ import httpx
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
-from rag.api.deps import get_graph_runner, get_retrieve_service, get_session
+from rag.api.dependencies import get_graph_runner, get_retrieve_service, get_session
 from rag.config import settings
+from rag.domain import Answer, AnswerStatus, ChunkHit, RetrieveRequest
 from rag.generate.rewrite import InvalidRewriteError
 from rag.main import create_app
-from rag.types import Answer, AnswerStatus, ChunkHit, RetrieveRequest
 
 
 async def test_gateway_identity_is_mandatory_and_not_spoofable(client, app):

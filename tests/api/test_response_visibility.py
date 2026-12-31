@@ -10,13 +10,13 @@ from pydantic import IPvAnyNetwork
 from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 
-from rag.api.deps import get_client
+from rag.api.dependencies import get_client
 from rag.config import settings
 from rag.main import create_app
-from rag.models.document import Document
 from rag.retrieve.context import ContextReader
 from rag.retrieve.rerank import FakeReranker
 from rag.retrieve.service import RetrieveService
+from rag.store.models import Document
 from rag.store.repository import NewChunk, Repository
 
 pytestmark = pytest.mark.usefixtures("mock_model_permissions", "directory")

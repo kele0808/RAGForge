@@ -5,12 +5,11 @@ from sqlalchemy.dialects.postgresql import ARRAY, TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.config import settings
-from rag.identifiers import exact_identifier
-from rag.models.chunk import Chunk
-from rag.models.document import Document
+from rag.domain import ChunkHit
+from rag.domain.identifiers import exact_identifier
 from rag.retrieve.acl import visible_clause
 from rag.retrieve.chinese import han_bigrams as query_pairs
-from rag.types import ChunkHit
+from rag.store.models import Chunk, Document
 
 
 class LexicalSearcher:

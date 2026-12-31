@@ -5,9 +5,9 @@ import pytest
 from sqlalchemy import select
 
 from rag.config import settings
-from rag.ingest.embedder import Embedder
 from rag.ingest.pipeline import IngestPipeline
-from rag.models.document import Document
+from rag.providers.embeddings import Embedder
+from rag.store.models import Document
 from rag.store.repository import Repository
 
 pytestmark = pytest.mark.usefixtures("mock_model_permissions")

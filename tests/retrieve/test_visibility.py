@@ -6,10 +6,10 @@ import pytest
 from sqlalchemy import func, select
 
 from rag.config import settings
-from rag.models.document import Document
 from rag.retrieve.acl import visible_clause
 from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.vector import VectorSearcher
+from rag.store.models import Document
 from rag.store.repository import NewChunk, Repository
 
 

@@ -8,17 +8,16 @@ from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.config import settings
+from rag.domain import ChunkHit, RetrieveRequest
 from rag.eval.runner import CharacterEncoder, index_lexical_tables, prepare_tables
 from rag.generate.context import pack_context
 from rag.ingest.formats import Section
 from rag.ingest.hierarchy import plan_chunks
-from rag.models.chunk import Chunk
-from rag.models.document import Document
 from rag.retrieve.context import ContextReader
 from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.service import RetrieveService
 from rag.retrieve.vector import VectorSearcher
-from rag.types import ChunkHit, RetrieveRequest
+from rag.store.models import Chunk, Document
 
 
 @dataclass(frozen=True)

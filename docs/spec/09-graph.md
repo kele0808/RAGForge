@@ -33,8 +33,8 @@ async def run_rag(
 ```
 
 - [改写](../../src/rag/generate/rewrite.py) 的独立入口为异步 `rewrite_question(question, history, *, client=None) -> str | None`。有历史时必须提供客户端。图与独立入口共用已校验的 Conversation 改写逻辑。
-- [状态](../../src/rag/graph/state.py) 将问题、历史副本和逐步产生的 rewritten、hits、answer 与独立 RequestContext 区分。身份和请求依赖只属于后者。
-- [图](../../src/rag/graph/rag_graph.py) 使用 LangGraph 1.x runtime context。正常路径 START → rewrite → retrieve → generate → END，歧义路径 rewrite → END。生成和检索都用同一个独立问题。图不入库、不写 checkpoint、不调用 RetrievalQA 或工具。
+- [状态](../../src/rag/qa/state.py) 将问题、历史副本和逐步产生的 rewritten、hits、answer 与独立 RequestContext 区分。身份和请求依赖只属于后者。
+- [图](../../src/rag/qa/multi_turn.py) 使用 LangGraph 1.x runtime context。正常路径 START → rewrite → retrieve → generate → END，歧义路径 rewrite → END。生成和检索都用同一个独立问题。图不入库、不写 checkpoint、不调用 RetrievalQA 或工具。
 - [响应校验](../../src/rag/generate/completion.py) 供改写与生成共用。响应文本上限 16 KiB，改写最多 1024 输出 token。提示约束为单个独立问题，服务端能检查结构和单行格式，不能证明模型一定遵循语义指令。
 
 ### 决策与失败语义

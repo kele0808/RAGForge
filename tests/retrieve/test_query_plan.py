@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from rag.config import settings
+from rag.domain import ChunkHit, RetrieveRequest
 from rag.retrieve.service import RetrievalTrace, RetrieveService
-from rag.types import ChunkHit, RetrieveRequest
 
 
 def hit(key, content):

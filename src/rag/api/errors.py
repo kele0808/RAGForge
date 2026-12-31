@@ -11,9 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
-from rag.egress import EgressDenied
 from rag.generate.rewrite import InvalidRewriteError
-from rag.ingest.embedder import InvalidEmbeddingError
 from rag.ingest.formats import (
     DocumentTooLarge,
     EncryptedDocument,
@@ -21,6 +19,8 @@ from rag.ingest.formats import (
     OCRRequired,
 )
 from rag.ingest.parser import ParserBusy
+from rag.providers.egress import EgressDenied
+from rag.providers.embeddings import InvalidEmbeddingError
 from rag.store.directory import InactivePrincipal
 from rag.store.uploads import UploadConflict, UploadMismatch
 

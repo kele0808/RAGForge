@@ -5,10 +5,10 @@ import uuid
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from rag.ingest.embedder import Embedder
 from rag.ingest.formats import DocumentTooLarge, InvalidDocument, Section
 from rag.ingest.hierarchy import Piece, plan_chunks
 from rag.ingest.parser import MARKDOWN, load_file, parse_upload
+from rag.providers.embeddings import Embedder
 from rag.store.directory import verify_writer
 from rag.store.repository import NewChunk, Repository
 from rag.store.uploads import UploadResult, reserve_upload

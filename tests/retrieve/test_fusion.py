@@ -1,5 +1,7 @@
 import pytest
+
 from rag.retrieve.fusion import rrf_fuse
+
 
 def test_rrf_hand_calculated_example():
 
@@ -9,7 +11,7 @@ def test_rrf_hand_calculated_example():
         top_k=8,
     )
     ids = [i for i, _ in fused]
-    scores = {i: s for i, s in fused}
+    scores = dict(fused)
     assert ids == ["id2", "id1", "id4", "id3"]
     assert scores["id2"] == pytest.approx(1 / 61 + 1 / 62)
     assert scores["id1"] == pytest.approx(1 / 61)

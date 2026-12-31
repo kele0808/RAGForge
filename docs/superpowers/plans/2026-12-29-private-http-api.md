@@ -12,7 +12,7 @@
 
 - [x] 记录 RAGFlow 和 HTTP 标准取舍。
 - [x] tests/ingest/test_idempotency.py 先红，新增 0004、Document 字段、Repository 与 IngestPipeline 内存入口，验证并发、失败重试和软删。
-- [x] tests/api/ 先红，接入 src/rag/main.py、api/deps.py、网关中间件、Pydantic 请求、路由、错误和生命周期。更新依赖与环境样例。
+- [x] tests/api/ 先红，接入 src/rag/api/app.py、api/deps.py、网关中间件、Pydantic 请求、路由、错误和生命周期。更新依赖与环境样例。
 - [x] 用真实 PostgreSQL、模拟模型测试上传到删除的 HTTP 路径，验证真实 Uvicorn 启停，补齐双语文档。
 - [x] 独立评审并复测，运行 uv run --locked --extra dev pytest -q、uv lock --check、Ruff 和 git diff --check。
 

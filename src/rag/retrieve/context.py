@@ -8,11 +8,10 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from rag.identifiers import has_broken_identifier
-from rag.models.chunk import Chunk
-from rag.models.document import Document
+from rag.domain import ChunkHit
+from rag.domain.identifiers import has_broken_identifier
 from rag.retrieve.acl import visible_clause
-from rag.types import ChunkHit
+from rag.store.models import Chunk, Document
 
 
 def _adjacent_edge(direction: int):

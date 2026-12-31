@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文**
 
+[目录职责、导入路径迁移与质量检查](docs/spec/22-package-boundaries.md)
+
 **用 PostgreSQL 对 Markdown、文字版 PDF 和 DOCX 做混合检索。** RAGForge 将正文和向量存进同一个数据库，分别用 PostgreSQL 全文检索和 pgvector 查找候选片段，再用倒数排名融合（RRF）合并结果。
 
 ## 为什么要融合两份排名？
@@ -229,4 +231,4 @@ SEMANTIC_CHUNKING=true uv run --locked python scripts/evaluate_context.py
 
 [Step 16](docs/spec/16-response-visibility.md) 在返回资料前用一条 SQL 复查当前所有者、就绪和删除状态，并核对原文、页码和来源。任一候选失效，`/retrieve` 返回空列表。生成期间任一实际装入的块失效，`/chat` 返回 `no_evidence`，包括未引用的背景。复查无法撤回已发送给模型的内容，也无法阻止最后检查之后的权限变化。独立调用需使用主库读已提交会话及 ContextReader。
 
-[研究落地表](docs/research/README.md)关联 33 个业务问题、现有代码、测试和后续工作。新增研究时同步更新该表，运行 `uv run --extra dev pytest tests/test_research_coverage.py` 核对覆盖。
+[研究落地表](docs/research/README.md)关联 33 个业务问题、现有代码、测试和后续工作。新增研究时同步更新该表，运行 `uv run --extra dev pytest tests/architecture/test_research_coverage.py` 核对覆盖。

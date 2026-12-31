@@ -21,7 +21,7 @@ RRF 只融合排名，不理解「问题和这段话是否真相关」。Cross-e
 
 - Create: `src/rag/retrieve/rerank.py`
 - Modify: `src/rag/retrieve/service.py`
-- Modify: `src/rag/config.py`
+- Modify: `src/rag/config/runtime.py`
 
 ```python
 rerank_model: str = "BAAI/bge-reranker-base"
@@ -40,8 +40,10 @@ class Reranker:
     def rerank(self, query: str, hits: list[ChunkHit]) -> list[ChunkHit]:
         """Return new list, same hits, score replaced by model score, sorted desc."""
 
+
 class FakeReranker(Reranker):
     """For tests: score = 1.0 if query substring in content else 0.0."""
+
 
 class CrossEncoderReranker(Reranker):
     def __init__(self, model_name: str): ...
@@ -101,9 +103,12 @@ uv run --locked --extra dev --extra rerank pytest tests/retrieve/test_rerank.py 
 # tests/conftest.py
 def pytest_addoption(parser):
     parser.addoption(
-        "--runslow", action="store_true", default=False,
+        "--runslow",
+        action="store_true",
+        default=False,
         help="Run tests marked as slow (real model downloads, network).",
     )
+
 
 def pytest_collection_modifyitems(config, items):
     if config.getoption("--runslow"):

@@ -6,10 +6,10 @@ from uuid import UUID
 
 from sqlalchemy import update
 
-from rag.models.document import Document
+from rag.domain import ChunkHit
 from rag.retrieve.context import ContextReader
+from rag.store.models import Document
 from rag.store.repository import NewChunk, Repository
-from rag.types import ChunkHit
 
 
 async def test_one_lookup_keeps_rank_then_source_order_and_rechecks_visibility(

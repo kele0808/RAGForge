@@ -8,16 +8,15 @@ from sqlalchemy import func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.config import settings
+from rag.domain import RetrieveRequest
 from rag.eval.dataset import Dataset, EvaluationInputError
 from rag.eval.metrics import aggregate, score
-from rag.ingest.embedder import Embedder
-from rag.models.chunk import EMBEDDING_DIM, Chunk
-from rag.models.document import Document
+from rag.providers.embeddings import Embedder
 from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.rerank import CrossEncoderReranker
 from rag.retrieve.service import RetrievalTrace, RetrieveService
 from rag.retrieve.vector import VectorSearcher
-from rag.types import RetrieveRequest
+from rag.store.models import EMBEDDING_DIM, Chunk, Document
 
 
 class CharacterEncoder:

@@ -32,7 +32,7 @@ pgvector 的近似索引可能先扫描再过滤，在可见性与相似度独�
 
 **当前边界**　目前固定单一 1536 维模型，尚无双写切换。
 
-[向量列](../../src/rag/models/chunk.py)固定 1536 维，[嵌入器](../../src/rag/ingest/embedder.py)检查批次、顺序、维度和有限值。固定模型简化索引与评分一致性，但 [Settings](../../src/rag/config.py)的模型名可配置，数据库没有逐向量模型版本，换同维模型尤其可能无声混写。单改环境变量不可作为迁移。
+[向量列](../../src/rag/store/models/chunk.py)固定 1536 维，[嵌入器](../../src/rag/providers/embeddings.py)检查批次、顺序、维度和有限值。固定模型简化索引与评分一致性，但 [Settings](../../src/rag/config/runtime.py)的模型名可配置，数据库没有逐向量模型版本，换同维模型尤其可能无声混写。单改环境变量不可作为迁移。
 
 **外部方案**　[Qdrant 别名](https://github.com/qdrant/qdrant/blob/master/lib/storage/src/content_manager/collection_meta_ops.rs)可让读者用稳定名称访问新集合，适合整体切换，却不能同步应用的查询编码器。[pgvector 多维处理](https://github.com/pgvector/pgvector/tree/v0.8.1#can-i-store-vectors-with-different-dimensions-in-the-same-column)允许带条件的表达式索引，灵活但要求所有查询正确限定模型与维度。
 
@@ -74,7 +74,7 @@ FAQ 问句短且贴近用户表达，长制度的适用条件常跨段，整体�
 
 **当前边界**　目前统一索引，尚无 FAQ 快路径。
 
-[入库](../../src/rag/ingest/pipeline.py)统一调用切分规划，[文档模型](../../src/rag/models/document.py)不区分 FAQ 和制度。共享一份索引可复用权限、删除和追溯逻辑。500 字问答仍可能在 400 字目标附近断开，章节扩展能补回问答，却无法避免一种文档挤占候选。
+[入库](../../src/rag/ingest/pipeline.py)统一调用切分规划，[文档模型](../../src/rag/store/models/document.py)不区分 FAQ 和制度。共享一份索引可复用权限、删除和追溯逻辑。500 字问答仍可能在 400 字目标附近断开，章节扩展能补回问答，却无法避免一种文档挤占候选。
 
 **外部方案**　[Haystack ConditionalRouter](https://github.com/deepset-ai/haystack/blob/main/haystack/components/routers/conditional_router.py)按条件选支路，简单请求少算一次，但误路由可能完全错失长文。[BEIR](https://arxiv.org/abs/2104.08663)揭示检索器跨任务表现的差异，不能由此推断本库 FAQ 一定占优。
 

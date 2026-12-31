@@ -11,8 +11,8 @@
 ## Tasks
 
 - [x] 记录 RAGFlow、ALCE、Trust-Align 对照和选择理由。
-- [x] tests/generate/test_citations.py 先红，随后在 src/rag/types.py 和 generate/citations.py 实现编号、原文范围与整答校验。运行 uv run --locked --extra dev pytest -q tests/generate/test_citations.py。
-- [x] tests/generate/test_prompt.py 和 tests/test_qa.py 先证明旧链路无法隔离指令、拒答和结构化返回。更新 generate/prompt.py、generate/answer.py、qa.py，复跑生成测试。
+- [x] tests/generate/test_citations.py 先红，随后在 src/rag/domain/answers.py 和 generate/citations.py 实现编号、原文范围与整答校验。运行 uv run --locked --extra dev pytest -q tests/generate/test_citations.py。
+- [x] tests/generate/test_prompt.py 和 tests/qa/test_single_turn.py 先证明旧链路无法隔离指令、拒答和结构化返回。更新 generate/prompt.py、generate/answer.py、qa.py，复跑生成测试。
 - [x] tests/generate/test_citation_acl.py 在真实数据库上验证问题、资料、证据的信任边界。更新双语 README。
 - [x] 独立评审后复跑 uv run --locked --extra dev pytest -q、Ruff 和 git diff --check，记录限制。
 

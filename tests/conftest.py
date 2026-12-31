@@ -5,13 +5,12 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from alembic import command
-
-pytest_plugins = ["document_fixtures"]
+pytest_plugins = ["support.document_fixtures"]
 
 _TEST_DB_URL = "postgresql+asyncpg://rag:rag@localhost:5432/ragforge_test"
 os.environ["DATABASE_URL"] = _TEST_DB_URL

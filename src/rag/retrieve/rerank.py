@@ -8,7 +8,7 @@ from dataclasses import replace
 from threading import Lock
 from typing import TYPE_CHECKING
 
-from rag.types import ChunkHit
+from rag.domain import ChunkHit
 
 if TYPE_CHECKING:
     from sentence_transformers import CrossEncoder

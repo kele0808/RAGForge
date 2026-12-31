@@ -26,7 +26,7 @@
 - Create: `src/rag/retrieve/service.py`
 - Modify: `src/rag/ingest/pipeline.py` — 写入前计算 tsv，或在 SQL 用 `to_tsvector`
 - Modify: `src/rag/store/repository.py` — 允许插入时带 tsv，或由 DB 生成
-- Modify: `src/rag/qa.py` — 改用 HybridRetriever
+- Modify: `src/rag/qa/single_turn.py` — 改用 HybridRetriever
 - Create: `tests/retrieve/test_fusion.py`
 - Create: `tests/retrieve/test_lexical.py`
 - Create: `tests/retrieve/test_hybrid.py`
@@ -113,14 +113,19 @@ order: id2, id1, id4, id3
 ```python
 from typing import Protocol
 
+
 class Searcher(Protocol):
     """一路召回的通用契约。RRF 天然支持 N 路，抽象成 Protocol 后 Step 未来加 SPLADE / Cohere multi-vector / 3rd 后端都只是 append 一个 Searcher。"""
 
-    async def search(self, query: str, *, user_id: str, top_k: int) -> list[ChunkHit]: ...
+    async def search(
+        self, query: str, *, user_id: str, top_k: int
+    ) -> list[ChunkHit]: ...
 
 
 class LexicalSearcher:
-    async def search(self, query: str, *, user_id: str, top_k: int = 50) -> list[ChunkHit]: ...
+    async def search(
+        self, query: str, *, user_id: str, top_k: int = 50
+    ) -> list[ChunkHit]: ...
 
 
 class RetrieveService:
@@ -131,7 +136,9 @@ class RetrieveService:
             raise ValueError("at least one searcher required")
         ...
 
-    async def retrieve(self, req: RetrieveRequest, *, recall_k: int = 50) -> list[ChunkHit]:
+    async def retrieve(
+        self, req: RetrieveRequest, *, recall_k: int = 50
+    ) -> list[ChunkHit]:
         """并行调各 searcher（asyncio.gather），RRF 融合。"""
 ```
 
@@ -154,9 +161,13 @@ class RetrieveService:
 ## 改 qa.py
 
 ```python
-async def ask(question, *, retriever: RetrieveService, generator: AnswerGenerator) -> str:
+async def ask(
+    question, *, retriever: RetrieveService, generator: AnswerGenerator
+) -> str:
     # 本步 user_id 还没启用；测试注入固定值即可。Step 6 起变必填。
-    hits = await retriever.retrieve(RetrieveRequest(user_id="tmp", query=question, top_k=8))
+    hits = await retriever.retrieve(
+        RetrieveRequest(user_id="tmp", query=question, top_k=8)
+    )
     return await generator.generate(question, hits)
 ```
 

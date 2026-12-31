@@ -1,12 +1,12 @@
 import pytest
 
 from rag.config import settings
+from rag.domain import RetrieveRequest
 from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.rerank import FakeReranker
 from rag.retrieve.service import RetrieveService
 from rag.retrieve.vector import VectorSearcher
 from rag.store.repository import NewChunk, Repository
-from rag.types import RetrieveRequest
 
 
 class FakeEmbedder:

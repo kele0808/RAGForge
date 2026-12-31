@@ -10,3 +10,6 @@ dist/
 .DS_Store
 reports/*.csv
 !reports/baseline.csv
+
+# Local IDE state
+.idea/

@@ -8,9 +8,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from rag.config import settings
-from rag.identifiers import identifiers
-from rag.ingest.embedder import Embedder, InvalidEmbeddingError
+from rag.domain.identifiers import identifiers
 from rag.ingest.formats import DocumentTooLarge, InvalidDocument, Section
+from rag.providers.embeddings import Embedder, InvalidEmbeddingError
 
 _HEADING = re.compile(r"^ {0,3}#{1,6}(?=[ \t]|$)", re.MULTILINE)
 _END = re.compile(r"[。！？!?]+[”’」』）]*|\.(?=\s|$)|[\r\n]+")

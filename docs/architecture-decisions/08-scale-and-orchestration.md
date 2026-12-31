@@ -12,7 +12,7 @@
 
 **当前边界**　现有单轮检索不支持穷举或持久摘要树。
 
-[聊天图](../../src/rag/graph/rag_graph.py)最多取八个种子块，[提示装入](../../src/rag/generate/context.py)会跳过过预算父组。[解析上限](../../src/rag/config.py)默认 100 页，300 页 PDF 连同步上传都过不了。直接加大 Top-K 或窗口无法解决前置解析和覆盖证明两项问题。
+[聊天图](../../src/rag/qa/multi_turn.py)最多取八个种子块，[提示装入](../../src/rag/generate/context.py)会跳过过预算父组。[解析上限](../../src/rag/config/runtime.py)默认 100 页，300 页 PDF 连同步上传都过不了。直接加大 Top-K 或窗口无法解决前置解析和覆盖证明两项问题。
 
 **外部方案**　[RAPTOR](https://arxiv.org/abs/2401.18059)递归聚类并摘要，[实现](https://github.com/parthsarthi03/raptor)支持在不同层次取证，便于跨章节概括，代价是构建、失效与摘要遗漏。[GraphRAG 论文](https://arxiv.org/abs/2404.16130)及[全局搜索](https://github.com/microsoft/graphrag/blob/main/docs/query/global_search.md)利用社区报告做分批归纳，适合跨源主题发现，却不能证明逐条穷举。长窗口省去预计算，仍受位置偏差和成本影响。
 
@@ -74,7 +74,7 @@ OCR 能读出框内文字，却可能丢掉箭头方向、颜色图例或合并�
 
 **当前边界**　目前只有同库混合检索，没有 Web 或业务 API 联邦路由。
 
-[检索服务](../../src/rag/retrieve/service.py)对共享 AsyncSession 的词法和向量串行执行，独立会话才并行，任一路异常会取消并等待另一路。[图与 HTTP 预算](../../src/rag/config.py)默认分别为 30 秒与 45 秒。当前规则利于保持权限和错误语义，但没有区分异构源的重要性，也没有跨副本熔断。
+[检索服务](../../src/rag/retrieve/service.py)对共享 AsyncSession 的词法和向量串行执行，独立会话才并行，任一路异常会取消并等待另一路。[图与 HTTP 预算](../../src/rag/config/runtime.py)默认分别为 30 秒与 45 秒。当前规则利于保持权限和错误语义，但没有区分异构源的重要性，也没有跨副本熔断。
 
 **外部方案**　[Haystack ConditionalRouter](https://github.com/deepset-ai/haystack/blob/main/haystack/components/routers/conditional_router.py)能按条件选择路径，减少不必要请求，误分类会跳过必需源。[The Tail at Scale](https://research.google/pubs/the-tail-at-scale/)和 [gRPC 请求对冲提案](https://github.com/grpc/proposal/blob/master/A6-client-retries.md)讨论慢副本的延迟控制，对冲能降低尾延迟，也会增加请求量、费用与拥塞。Wiki 与实时订单不是等价副本。
 

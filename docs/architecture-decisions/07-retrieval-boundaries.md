@@ -32,7 +32,7 @@
 
 **当前边界**　所有者过滤无法替代实体限定，尚无客户主数据接入。
 
-[文档](../../src/rag/models/document.py)目前按所有者隔离，[编号保护](../../src/rag/identifiers.py)只能验证规定格式是否出现。一个客户经理有权看到两家客户的 SLA 时，两段都合法，但选错对象仍会造成违约判断错误。现有可见性控制无法代替业务适用性。
+[文档](../../src/rag/store/models/document.py)目前按所有者隔离，[编号保护](../../src/rag/domain/identifiers.py)只能验证规定格式是否出现。一个客户经理有权看到两家客户的 SLA 时，两段都合法，但选错对象仍会造成违约判断错误。现有可见性控制无法代替业务适用性。
 
 **外部方案**　[Elasticsearch 精确词项](https://github.com/elastic/elasticsearch/blob/main/docs/reference/query-languages/query-dsl/query-dsl-term-query.md)适合稳定的客户 ID，[Qdrant Filter](https://github.com/qdrant/qdrant/blob/master/lib/segment/src/types.rs)可组合结构化条件，缩小向量搜索范围。两种设计都依赖字段质量。若只在嵌入文本前拼客户名，接入便宜，但语义相似仍可能压过实体差异。
 
@@ -74,7 +74,7 @@
 
 **当前边界**　保留原问并配置中英精排，尚无翻译路由和跨语言业务评估。
 
-[配置](../../src/rag/config.py)沿用一个向量空间和 bge-reranker-base，[词法检索](../../src/rag/retrieve/lexical.py)的 simple 与可选汉字双字没有翻译能力。[受限改写](../../src/rag/generate/rewrite.py)保留原始符号，适合代码定位，但“连接池耗尽”和 connection pool exhaustion 可能完全没有共享词项。
+[配置](../../src/rag/config/runtime.py)沿用一个向量空间和 bge-reranker-base，[词法检索](../../src/rag/retrieve/lexical.py)的 simple 与可选汉字双字没有翻译能力。[受限改写](../../src/rag/generate/rewrite.py)保留原始符号，适合代码定位，但“连接池耗尽”和 connection pool exhaustion 可能完全没有共享词项。
 
 **外部方案**　[BGE-M3 论文](https://arxiv.org/abs/2402.03216)和 [FlagEmbedding](https://github.com/FlagOpen/FlagEmbedding)提供多语言的稠密、稀疏和多向量表示，能共享模型，但多向量增加存储和计算，换模也需要全量迁移。[RAGFlow 的跨语言扩展入口](https://github.com/infiniflow/ragflow/blob/v0.20.5/api/db/services/dialog_service.py)能补目标语言词项，代价是翻译出错和额外等待。
 

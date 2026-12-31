@@ -66,17 +66,20 @@ class ChunkHit:
     chunk_id: str
     document_id: str
     content: str
-    source: str          # 文件名或路径
+    source: str  # 文件名或路径
     page: int | None
     score: float
+
 
 class RetrieveRequest:
     user_id: str
     query: str
     top_k: int = 8
 
+
 class RetrieveService:
     async def retrieve(self, req: RetrieveRequest) -> list[ChunkHit]: ...
+
 
 class Answer:
     text: str

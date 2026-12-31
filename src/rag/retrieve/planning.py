@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
-from rag.identifiers import exact_identifier, identifiers, targets
-from rag.types import ChunkHit, RetrieveRequest
+from rag.domain import ChunkHit, RetrieveRequest
+from rag.domain.identifiers import exact_identifier, identifiers, targets
 
 
 @dataclass(frozen=True)

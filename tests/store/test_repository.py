@@ -1,8 +1,10 @@
 import uuid
 
 import pytest
+
 from rag.config import settings
 from rag.store.repository import NewChunk, Repository
+
 
 @pytest.mark.asyncio
 async def test_create_document_inserts_chunks(db_session):
@@ -23,6 +25,7 @@ async def test_create_document_inserts_chunks(db_session):
     assert rows[1].content == "world"
     assert len(rows[0].embedding) == dim
 
+
 @pytest.mark.asyncio
 async def test_rejects_wrong_embedding_dim(db_session):
     repo = Repository(db_session)
@@ -33,11 +36,13 @@ async def test_rejects_wrong_embedding_dim(db_session):
             chunks=[NewChunk(content="hello", chunk_index=0, embedding=[0.0, 1.0])],
         )
 
+
 @pytest.mark.asyncio
 async def test_get_document_returns_none_unknown_id(db_session):
     repo = Repository(db_session)
     result = await repo.get_document(uuid.uuid4())
     assert result is None
+
 
 @pytest.mark.asyncio
 async def test_rejects_bad_chunk_even_if_first_ones_are_good(db_session):

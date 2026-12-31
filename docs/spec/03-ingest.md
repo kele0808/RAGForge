@@ -32,10 +32,10 @@
 - Create: `src/rag/ingest/__init__.py`
 - Create: `src/rag/ingest/parser.py` — 只读 Markdown 文本
 - Create: `src/rag/ingest/chunker.py`
-- Create: `src/rag/ingest/embedder.py`
+- Create: `src/rag/providers/embeddings.py`
 - Create: `src/rag/ingest/pipeline.py`
 - Create: `tests/ingest/test_chunker.py`
-- Create: `tests/ingest/test_embedder.py`
+- Create: `tests/providers/test_embeddings.py`
 - Create: `tests/ingest/test_pipeline.py`
 - Create: `fixtures/sample.md`（测试用样例文档；**必须至少有二级 heading**，例如 `# 请假制度 → ## 病假 → ## 事假`，才能验证父级链拼接）
 - Modify: `pyproject.toml` 加入：
@@ -55,12 +55,14 @@
 def read_markdown(path: str) -> str:
     """Return UTF-8 text. Raise FileNotFoundError / ValueError if not .md."""
 
+
 # chunker.py
 @dataclass(frozen=True)
 class ChunkPiece:
-    content: str              # 已包含父级 heading 链前缀（见下），可直接送去 embed
-    heading_path: list[str]   # 例：["请假制度", "病假"]；根 chunk 无 heading 时为 []
-    token_count: int          # 用 tiktoken 数出来的实际 token 数
+    content: str  # 已包含父级 heading 链前缀（见下），可直接送去 embed
+    heading_path: list[str]  # 例：["请假制度", "病假"]；根 chunk 无 heading 时为 []
+    token_count: int  # 用 tiktoken 数出来的实际 token 数
+
 
 def split_markdown(
     text: str,
@@ -78,6 +80,7 @@ def split_markdown(
     Preserve original order.
     """
 
+
 # embedder.py
 class Embedder:
     def __init__(self, client: openai.AsyncOpenAI, model: str, dim: int): ...
@@ -85,9 +88,12 @@ class Embedder:
     async def embed_texts(self, texts: list[str]) -> list[list[float]]:
         """Call embeddings API. Every vector length must == dim."""
 
+
 # pipeline.py
 class IngestPipeline:
-    def __init__(self, repo: Repository, embedder: Embedder, chunker=split_markdown): ...
+    def __init__(
+        self, repo: Repository, embedder: Embedder, chunker=split_markdown
+    ): ...
 
     async def ingest_markdown(
         self,
@@ -164,11 +170,14 @@ resp = await client.embeddings.create(
 class FakeEmbeddings:
     async def create(self, model, input):
         assert model == "text-embedding-3-small"
+
         class Item:
             def __init__(self, index):
                 self.embedding = [float(index)] * 1536
+
         class Resp:
             data = [Item(i) for i in range(len(input))]
+
         return Resp()
 ```
 
@@ -187,6 +196,7 @@ import tiktoken
 from rag.ingest.chunker import split_markdown
 
 _ENC = tiktoken.get_encoding("cl100k_base")
+
 
 def _n_tokens(s: str) -> int:
     return len(_ENC.encode(s))
@@ -242,7 +252,7 @@ def test_no_heading_yields_empty_heading_path():
     assert chunks[0].heading_path == []
 ```
 
-`tests/ingest/test_embedder.py`：断言 model 名、输出条数、维度。
+`tests/providers/test_embeddings.py`：断言 model 名、输出条数、维度。
 
 `tests/ingest/test_pipeline.py`：fake embedder + 真实测试库，读 `fixtures/sample.md`，`get_chunks_by_document` 能拿到「医院证明」。
 

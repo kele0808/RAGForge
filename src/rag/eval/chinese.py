@@ -8,13 +8,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.config import settings
+from rag.domain import RetrieveRequest
 from rag.eval.dataset import Dataset, EvaluationInputError
 from rag.eval.metrics import CUTOFFS, aggregate, hit_at_k, score
 from rag.eval.runner import CharacterEncoder, seed_dataset
 from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.service import RetrieveService
 from rag.retrieve.vector import VectorSearcher
-from rag.types import RetrieveRequest
 
 
 async def _index_sizes(session: AsyncSession) -> dict:

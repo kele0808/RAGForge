@@ -20,11 +20,11 @@
 
 ## Files
 
-- Create: `src/rag/models/__init__.py`
-- Create: `src/rag/models/document.py`
-- Create: `src/rag/models/chunk.py`
+- Create: `src/rag/store/models/__init__.py`
+- Create: `src/rag/store/models/document.py`
+- Create: `src/rag/store/models/chunk.py`
 - Create: `src/rag/store/__init__.py`
-- Create: `src/rag/store/db.py`
+- Create: `src/rag/store/database.py`
 - Create: `src/rag/store/repository.py`
 - Create: `alembic.ini`
 - Create: `alembic/env.py`
@@ -91,9 +91,10 @@ CREATE INDEX ix_chunks_embedding ON chunks USING hnsw (embedding vector_cosine_o
 ## Interfaces
 
 ```python
-# src/rag/store/db.py
+# src/rag/store/database.py
 async def get_engine() -> AsyncEngine: ...
 async def get_session() -> AsyncIterator[AsyncSession]: ...
+
 
 # src/rag/store/repository.py
 @dataclass(frozen=True)
@@ -102,6 +103,7 @@ class NewChunk:
     chunk_index: int
     embedding: list[float]
     page: int | None = None
+
 
 class Repository:
     def __init__(self, session: AsyncSession): ...
@@ -116,11 +118,9 @@ class Repository:
         """Insert document + chunks in ONE transaction. Status becomes ready."""
         ...
 
-    async def get_chunks_by_document(self, document_id: uuid.UUID) -> list[Chunk]:
-        ...
+    async def get_chunks_by_document(self, document_id: uuid.UUID) -> list[Chunk]: ...
 
-    async def get_document(self, document_id: uuid.UUID) -> Document | None:
-        ...
+    async def get_document(self, document_id: uuid.UUID) -> Document | None: ...
 ```
 
 `embedding` 长度必须等于 `settings.embedding_dim`。Repository 在插入前检查：
@@ -144,7 +144,7 @@ EMBEDDING_DIM = 1536  # must match settings.embedding_dim
 
 ## Alembic
 
-`alembic/env.py` 要从 `rag.store.db` 取 metadata，用同步 URL 跑 migration（把 `postgresql+asyncpg://` 换成 `postgresql://`）。
+`alembic/env.py` 要从 `rag.store.models.Base` 取 metadata，用同步 URL 跑 migration（把 `postgresql+asyncpg://` 换成 `postgresql://`）。
 
 首次迁移必须包含 `op.execute("CREATE EXTENSION IF NOT EXISTS vector")`，放在建表之前。
 
@@ -158,6 +158,7 @@ EMBEDDING_DIM = 1536  # must match settings.embedding_dim
 import pytest
 from rag.config import settings
 from rag.store.repository import NewChunk, Repository
+
 
 @pytest.mark.asyncio
 async def test_create_document_inserts_chunks(db_session):
@@ -176,6 +177,7 @@ async def test_create_document_inserts_chunks(db_session):
     assert len(rows) == 2
     assert rows[0].content == "hello"
     assert len(rows[0].embedding) == dim
+
 
 @pytest.mark.asyncio
 async def test_rejects_wrong_embedding_dim(db_session):

@@ -1,7 +1,6 @@
 """Record soft deletion independently of document processing status."""
 
 import sqlalchemy as sa
-
 from alembic import op
 
 revision = "0003"

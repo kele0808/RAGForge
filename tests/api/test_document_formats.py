@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import func, select
 
 from rag.config import settings
-from rag.models.document import Document
+from rag.store.models import Document
 
 pytestmark = pytest.mark.usefixtures("mock_model_permissions", "directory")
 
@@ -131,8 +131,8 @@ async def test_chat_expands_ranked_child_and_rebinds_original_offsets(
     )
     result = await client.post("/retrieve", json={"query": "例外条件", "top_k": 1})
     assert result.json()["hits"][0]["content"] == exception
+    from rag.domain import ChunkHit
     from rag.retrieve.service import RetrieveService
-    from rag.types import ChunkHit
 
     # The returned child alone cannot satisfy the model's selection of the rule.
     seed = ChunkHit(**result.json()["hits"][0])
