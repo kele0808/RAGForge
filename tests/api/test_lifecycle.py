@@ -191,3 +191,47 @@ async def test_replay_count_uses_same_snapshot_as_document(documents, db_session
     assert replay.json() == first.json()
     assert (await http.post("/documents", files=files)).status_code == 409
     model.embeddings.create.assert_awaited_once()
+
+
+async def test_model_usage_is_correlated_across_isolated_graph(documents, caplog):
+    import logging
+
+    http, model = documents
+
+    def choice(content):
+        message = SimpleNamespace(content=content, refusal=None)
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=message, finish_reason="stop")]
+        )
+
+    model.chat.completions.create.side_effect = [
+        choice('{"user_turn":1}'),
+        choice('{"selections":[{"n":1,"unit":1}]}'),
+    ]
+    with caplog.at_level(logging.INFO, logger="rag.providers.usage"):
+        upload = await http.post(
+            "/documents", files={"file": ("secret.md", b"private policy.")}
+        )
+        assert upload.status_code == 201
+        answer = await http.post(
+            "/chat",
+            json={
+                "question": "policy",
+                "history": [{"role": "user", "content": "private"}],
+            },
+        )
+    assert answer.json()["status"] == "extracted"
+    events = [r.getMessage() for r in caplog.records if r.name == "rag.providers.usage"]
+    assert len(events) == 4
+    for i, purpose in enumerate(
+        (
+            "document_embedding",
+            "history_rewrite",
+            "query_embedding",
+            "answer_generation",
+        )
+    ):
+        assert f"purpose={purpose}" in events[i]
+        assert (upload if i == 0 else answer).headers["x-request-id"] in events[i]
+        assert "private" not in events[i] and "secret" not in events[i]
+        assert "estimated_usd=unknown" in events[i]

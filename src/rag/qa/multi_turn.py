@@ -28,7 +28,9 @@ async def _rewrite(
     state: RAGState, runtime: Runtime[RequestContext]
 ) -> dict[str, object]:
     reference = await select_reference(
-        state["conversation"], client=runtime.context.rewrite_client
+        state["conversation"],
+        client=runtime.context.rewrite_client,
+        request_id=runtime.context.request_id,
     )
     if reference is None:
         return {
@@ -124,6 +126,7 @@ async def run_rag(
     history: list[Turn] | None = None,
     rewrite_client: AsyncOpenAI | None = None,
     context_reader: ContextReader | None = None,
+    request_id: str | None = None,
 ) -> Answer:
     """Call with authenticated identity and history authorized for this request."""
     if (
@@ -133,7 +136,7 @@ async def run_rag(
     ):
         raise ValueError("user_id is required")
     context = RequestContext(
-        user_id, retriever, generator, rewrite_client, context_reader
+        user_id, retriever, generator, rewrite_client, context_reader, request_id
     )
     # Validate and copy caller-owned messages before LangGraph schedules any nodes.
     conversation = Conversation(

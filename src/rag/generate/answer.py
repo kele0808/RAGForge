@@ -14,7 +14,7 @@ from rag.generate.citations import (
 )
 from rag.generate.completion import completion_text
 from rag.generate.context import PackedContext, pack_context
-from rag.providers.egress import require_egress
+from rag.providers.usage import invoke_model
 
 
 class AnswerGenerator:
@@ -23,10 +23,12 @@ class AnswerGenerator:
         client: AsyncOpenAI,
         chat_model: str = "gpt-4o-mini",
         *,
+        request_id: str | None = None,
         mode: Literal["strict", "compatible"] = "strict",
     ) -> None:
         if mode not in ("strict", "compatible"):
             raise ValueError("Unsupported citation mode")
+        self.request_id = request_id
         self.client = client
         self.chat_model = chat_model
         self._strict = mode == "strict"
@@ -71,8 +73,10 @@ class AnswerGenerator:
                     "schema": SelectionResponse.model_json_schema(),
                 },
             }
-        require_egress("answer_generation")
-        response = await self.client.chat.completions.create(
+        response = await invoke_model(
+            "answer_generation",
+            self.client.chat.completions.create,
+            request_id=self.request_id,
             model=self.chat_model,
             messages=messages,
             temperature=0,

@@ -21,6 +21,7 @@ class RequestContext:
     generator: AnswerGenerator
     rewrite_client: AsyncOpenAI | None
     context_reader: ContextReader | None
+    request_id: str | None = None
 
 
 class GraphInput(TypedDict):

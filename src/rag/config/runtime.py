@@ -1,13 +1,30 @@
-from typing import Literal
+from decimal import Decimal
+from typing import Annotated, Literal
 
-from pydantic import Field, IPvAnyNetwork, PositiveInt
+from pydantic import BaseModel, ConfigDict, Field, IPvAnyNetwork, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 EmbeddingPurpose = Literal["document_embedding", "query_embedding", "evaluation"]
 ModelPurpose = Literal[EmbeddingPurpose, "history_rewrite", "answer_generation"]
 
 
+Rate = Annotated[
+    Decimal, Field(ge=0, max_digits=12, decimal_places=6, allow_inf_nan=False)
+]
+
+
+class ModelPrice(BaseModel):
+    """Deployment-approved USD rates per million tokens for one model."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    version: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,48}$")
+    input_usd: Rate
+    cached_usd: Rate | None = None
+    output_usd: Rate | None = None
+
+
 class Settings(BaseSettings):
+    model_prices: dict[str, ModelPrice] = Field(default_factory=dict)
     model_egress_allowed: frozenset[ModelPurpose] = frozenset()
     openai_api_key: str = ""
     embedding_model: str = "text-embedding-3-small"

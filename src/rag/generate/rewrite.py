@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from rag.config import settings
 from rag.generate.completion import completion_text, parse_object
-from rag.providers.egress import require_egress
+from rag.providers.usage import invoke_model
 
 Text = Annotated[str, StringConstraints(min_length=1, max_length=2000, pattern=r"\S")]
 _INSTRUCTIONS = (
@@ -68,7 +68,7 @@ async def rewrite_conversation(
 
 
 async def select_reference(
-    data: Conversation, *, client: AsyncOpenAI | None
+    data: Conversation, *, client: AsyncOpenAI | None, request_id: str | None = None
 ) -> str | None:
     """None requests clarification. An empty string means no reference is needed."""
     question = data.question
@@ -81,8 +81,10 @@ async def select_reference(
         raise ValueError("A rewrite client is required for conversation history")
 
     async with asyncio.timeout(settings.rewrite_timeout_seconds):
-        require_egress("history_rewrite")
-        response = await client.chat.completions.create(
+        response = await invoke_model(
+            "history_rewrite",
+            client.chat.completions.create,
+            request_id=request_id,
             model=settings.chat_model,
             messages=[
                 {"role": "system", "content": _INSTRUCTIONS},

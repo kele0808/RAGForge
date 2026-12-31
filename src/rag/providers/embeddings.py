@@ -6,7 +6,7 @@ from typing import get_args
 from openai import AsyncOpenAI
 
 from rag.config import EmbeddingPurpose
-from rag.providers.egress import require_egress
+from rag.providers.usage import invoke_model
 
 _BATCH_SIZE = 64
 _FLOAT32_MAX = 3.4028234663852886e38
@@ -23,6 +23,7 @@ class Embedder:
         model: str,
         dim: int,
         *,
+        request_id: str | None = None,
         purpose: EmbeddingPurpose,
         before_batch: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
@@ -31,6 +32,7 @@ class Embedder:
             raise ValueError("Invalid embedding purpose")
         self._before_batch = before_batch
         self._purpose = purpose
+        self.request_id = request_id
         self.client = client
         self.model = model
         self.dim = dim
@@ -44,9 +46,12 @@ class Embedder:
             batch = texts[start : start + _BATCH_SIZE]
             if self._before_batch is not None:
                 await self._before_batch()
-            require_egress(self._purpose)
-            response = await self.client.embeddings.create(
-                model=self.model, input=batch
+            response = await invoke_model(
+                self._purpose,
+                self.client.embeddings.create,
+                request_id=self.request_id,
+                model=self.model,
+                input=batch,
             )
             items = getattr(response, "data", None)
             if not isinstance(items, list) or len(items) != len(batch):

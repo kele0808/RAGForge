@@ -54,6 +54,7 @@ async def get_document_embedder(
         settings.embedding_model,
         settings.embedding_dim,
         purpose="document_embedding",
+        request_id=request.state.request_id,
         before_batch=partial(require_active, session, request.state.user_id),
     )
 
@@ -75,6 +76,7 @@ async def get_retrieve_service(
         settings.embedding_model,
         settings.embedding_dim,
         purpose="query_embedding",
+        request_id=request.state.request_id,
         before_batch=partial(require_active, session, request.state.user_id),
     )
     request.state.retrieval = RetrievalTrace()
@@ -95,6 +97,7 @@ class GraphRunner(Protocol):
 
 
 async def get_graph_runner(
+    request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
     service: Annotated[RetrieveService, Depends(get_retrieve_service)],
     client: Annotated[AsyncOpenAI, Depends(get_client)],
@@ -102,7 +105,10 @@ async def get_graph_runner(
     return partial(
         run_rag,
         retriever=service,
-        generator=AnswerGenerator(client, settings.chat_model),
+        request_id=request.state.request_id,
+        generator=AnswerGenerator(
+            client, settings.chat_model, request_id=request.state.request_id
+        ),
         rewrite_client=client,
         context_reader=ContextReader(session),
     )
