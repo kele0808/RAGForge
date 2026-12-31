@@ -21,6 +21,7 @@ from rag.ingest.formats import (
     OCRRequired,
 )
 from rag.ingest.parser import ParserBusy
+from rag.store.directory import InactivePrincipal
 from rag.store.uploads import UploadConflict, UploadMismatch
 
 
@@ -38,6 +39,7 @@ def problem(status: int, code: str, request_id: str, **headers: str) -> JSONResp
 
 
 _ERRORS = {
+    InactivePrincipal: (403, "access_denied"),
     EgressDenied: (403, "model_egress_denied"),
     RequestValidationError: (422, "invalid_request"),
     UploadMismatch: (422, "idempotency_mismatch"),

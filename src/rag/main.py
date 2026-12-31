@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.api.boundary import GatewayBoundary
 from rag.api.chat import router as chat_router
-from rag.api.deps import get_session, lifespan
+from rag.api.deps import authenticate_principal, get_session, lifespan
 from rag.api.errors import Problem, register_errors
 from rag.api.ingest import router as ingest_router
 from rag.api.retrieve import router as retrieve_router
@@ -50,7 +50,11 @@ def create_app() -> FastAPI:
         for status in (400, 401, 403, 413, 422, 429, 500, 502, 503, 504)
     }
     for router in (ingest_router, retrieve_router, chat_router):
-        app.include_router(router, dependencies=[Depends(identity)], responses=errors)
+        app.include_router(
+            router,
+            dependencies=[Depends(identity), Depends(authenticate_principal)],
+            responses=errors,
+        )
     return app
 
 

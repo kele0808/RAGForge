@@ -8,7 +8,8 @@ from sqlalchemy import BigInteger, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.models.chunk import Chunk
-from rag.models.document import Document
+from rag.models.document import Document, LegacyBinding
+from rag.store.directory import owned_by, principal_id, require_active
 
 
 class UploadConflict(Exception):
@@ -38,13 +39,29 @@ async def reserve_upload(
         raise UploadConflict
 
     fingerprint = sha256(source.encode() + b"\0" + raw).hexdigest()
+    scope = principal_id(owner_id)
+    keys = [digest.hex()]
+    if scope is not None:
+        # The original key is never stored. Reconstruct its digest only under
+        # the one legacy owner verified for this exact membership.
+        legacy = await session.scalar(
+            select(LegacyBinding.legacy_owner).where(
+                LegacyBinding.principal_id == scope
+            )
+        )
+        if legacy is not None:
+            keys.append(sha256(legacy.encode() + b"\0" + key.encode()).hexdigest())
     doc = await session.scalar(
         select(Document)
-        .where(Document.owner_id == owner_id, Document.upload_key == digest.hex())
+        .where(owned_by(owner_id), Document.upload_key.in_(keys))
         .execution_options(populate_existing=True)
     )
     if doc is None:
+        # Revocation can also hide a replay. Do not interpret it as new work.
+        if scope is not None:
+            await require_active(session, owner_id)
         return Document(
+            principal_id=scope,
             source=source,
             owner_id=owner_id,
             status="ready",

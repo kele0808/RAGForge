@@ -14,7 +14,7 @@ from rag.main import create_app
 from rag.models.document import Document
 from rag.retrieve.rerank import FakeReranker
 
-pytestmark = pytest.mark.usefixtures("mock_model_permissions")
+pytestmark = pytest.mark.usefixtures("mock_model_permissions", "directory")
 
 
 @pytest.fixture
@@ -286,3 +286,102 @@ async def test_egress_is_checked_per_operation_and_replay_is_local(
     assert (
         await http.delete("/documents/" + first.json()["document_id"])
     ).status_code == 204
+
+
+async def test_unknown_principal_cannot_embed(documents):
+    http, model = documents
+    response = await http.post(
+        "/retrieve",
+        json={"query": "private"},
+        headers={"X-Authenticated-User": "unknown"},
+    )
+    assert response.status_code == 403
+    model.embeddings.create.assert_not_called()
+
+
+async def test_quarantine_explicit_binding_and_deleted_replay(documents, db_session):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+
+    from rag.store.repository import NewChunk, Repository
+    from rag.store.uploads import reserve_upload
+
+    http, model = documents
+    ids = []
+    for key in ("attempt1", "removed"):
+        async with db_session.begin():
+            doc = await reserve_upload(
+                db_session, owner_id="alice", key=key, source="a.md", raw=b"private"
+            )
+            await Repository(db_session).insert_document(
+                doc, [NewChunk("private", 0, [1.0] * 1536)]
+            )
+            ids.append(doc.id)
+    assert await Repository(db_session).soft_delete(ids[1], owner_id="alice")
+
+    async def hits():
+        return (await http.post("/retrieve", json={"query": "private"})).json()["hits"]
+
+    assert await hits() == []
+    assert (await http.delete(f"/documents/{ids[0]}")).status_code == 404
+    bind = text(
+        "SELECT bind_legacy_documents('alice', (SELECT id FROM principals WHERE subject='alice'), :ids)"
+    )
+    with pytest.raises(DBAPIError):
+        await db_session.execute(bind, {"ids": ids[:1]})
+    await db_session.rollback()
+    await db_session.execute(bind, {"ids": ids})
+    await db_session.commit()
+    assert [h["document_id"] for h in await hits()] == [str(ids[0])]
+    model.embeddings.create.reset_mock()
+    files = {"file": ("a.md", b"private")}
+    assert (await http.post("/documents", files=files)).json()["document_id"] == str(
+        ids[0]
+    )
+    assert (
+        await http.post(
+            "/documents", files=files, headers={"Idempotency-Key": "removed"}
+        )
+    ).status_code == 409
+    model.embeddings.create.assert_not_called()
+
+
+async def test_revocation_during_upload_rolls_back(documents, db_session):
+    from sqlalchemy import text
+
+    http, model = documents
+    embed = model.embeddings.create.side_effect
+
+    async def revoke(**kwargs):
+        await db_session.execute(
+            text("UPDATE principals SET active=false WHERE subject='alice'")
+        )
+        await db_session.commit()
+        return await embed(**kwargs)
+
+    model.embeddings.create.side_effect = revoke
+    response = await http.post("/documents", files={"file": ("a.md", b"private")})
+    assert response.status_code == 403
+    assert await db_session.scalar(select(func.count()).select_from(Document)) == 0
+
+
+async def test_revoked_replay_never_reembeds(documents, db_session, monkeypatch):
+    from sqlalchemy import text
+
+    from rag.ingest.pipeline import IngestPipeline
+
+    http, model = documents
+    files = {"file": ("a.md", b"private")}
+    assert (await http.post("/documents", files=files)).status_code == 201
+    upload = IngestPipeline.ingest_upload
+
+    async def revoke(self, *args, **kwargs):
+        await db_session.execute(
+            text("UPDATE principals SET active=false WHERE subject='alice'")
+        )
+        await db_session.commit()
+        return await upload(self, *args, **kwargs)
+
+    monkeypatch.setattr(IngestPipeline, "ingest_upload", revoke)
+    assert (await http.post("/documents", files=files)).status_code == 403
+    model.embeddings.create.assert_awaited_once()

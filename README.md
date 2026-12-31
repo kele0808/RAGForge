@@ -114,6 +114,8 @@ Verify history ownership and redact withdrawn sensitive content before calling. 
 
 ## Private HTTP service
 
+**Breaking change in 0010** — Drain legacy services before migration. Register a unique, non-reusable gateway subject per tenant membership. Unknown or disabled subjects are denied. Old documents remain isolated from HTTP until an administrator verifies the complete manifest including deleted rows. [Directory grants and cutover](docs/spec/18-principal-directory.md).
+
 **Upgrade requirement** — External model calls default to denied, even with an API key. Review the endpoint (including OPENAI_BASE_URL), retention and permitted inputs before setting `MODEL_EGRESS_ALLOWED` in .env. For example, `MODEL_EGRESS_ALLOWED='["document_embedding","query_embedding"]'` enables uploads and retrieval. Add `answer_generation` to send evidence and `history_rewrite` for follow-ups. Selected history can also travel with queries and answers. Denied calls return HTTP 403 `model_egress_denied`. Earlier authorized calls can incur charges. To revoke, set `[]` and restart all workers. [Data by purpose](docs/spec/17-model-egress.md).
 
 Prepare PostgreSQL with pgvector and configure DATABASE_URL and OPENAI_API_KEY. The example binds only to loopback. Assess table locking for revision 0004 before migrating large datasets. Downgrading drops upload deduplication records.

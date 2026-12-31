@@ -9,6 +9,7 @@ from rag.ingest.embedder import Embedder
 from rag.ingest.formats import DocumentTooLarge, InvalidDocument, Section
 from rag.ingest.hierarchy import Piece, plan_chunks
 from rag.ingest.parser import MARKDOWN, load_file, parse_upload
+from rag.store.directory import verify_writer
 from rag.store.repository import NewChunk, Repository
 from rag.store.uploads import UploadResult, reserve_upload
 
@@ -48,10 +49,12 @@ class IngestPipeline:
                 self.repo.session, owner_id=owner_id, source=source, key=key, raw=raw
             )
             if isinstance(reserved, UploadResult):
+                await verify_writer(self.repo.session, owner_id)
                 return reserved
             # Admission precedes expensive parsing. Failed workers roll back the key.
             sections = await parse_upload(source, raw)
             chunks = await self._chunks(sections)
+            await verify_writer(self.repo.session, owner_id)
             await self.repo.insert_document(reserved, chunks)
             return UploadResult(reserved.id, len(chunks))
 

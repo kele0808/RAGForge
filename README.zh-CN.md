@@ -114,6 +114,8 @@ answer = await run_rag(
 
 ## 私有 HTTP 服务
 
+**0010 升级要求**　迁移前停写并排空旧服务。每个组织成员使用独立且不可复用的网关标识，未登记或已停用均拒绝访问。旧资料默认对 HTTP 隔离，管理员核验含删除记录的完整清单后才能绑定。详见[目录授权与切换](docs/spec/18-principal-directory.md)。
+
 **升级提示**　即使配置了密钥，默认也禁止外发。先审核端点（含 OPENAI_BASE_URL）、数据留存和输入范围，再在 .env 设置 `MODEL_EGRESS_ALLOWED`。例如 `MODEL_EGRESS_ALLOWED='["document_embedding","query_embedding"]'` 允许上传和检索。发送证据生成答案需添加 `answer_generation`，处理追问另需 `history_rewrite`。选中的用户原话也可能进入查询与生成。拒绝时返回 HTTP 403 `model_egress_denied`，之前获准的步骤可能已计费。撤销时设为 `[]` 并重启全部进程。详见[各用途数据范围](docs/spec/17-model-egress.md)。
 
 准备 PostgreSQL 和 pgvector，配置 DATABASE_URL、OPENAI_API_KEY 后运行以下命令。示例仅监听本机。部署前检查迁移 0004 的唯一索引对大表的锁影响。回退删除该列会丢失上传去重记录。

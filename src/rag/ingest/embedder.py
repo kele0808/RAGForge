@@ -1,5 +1,6 @@
 """Batch embeddings with strict provider response validation."""
 
+from collections.abc import Awaitable, Callable
 from typing import get_args
 
 from openai import AsyncOpenAI
@@ -17,11 +18,18 @@ class InvalidEmbeddingError(ValueError):
 
 class Embedder:
     def __init__(
-        self, client: AsyncOpenAI, model: str, dim: int, *, purpose: EmbeddingPurpose
+        self,
+        client: AsyncOpenAI,
+        model: str,
+        dim: int,
+        *,
+        purpose: EmbeddingPurpose,
+        before_batch: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         # A chat grant must never authorize embedding, even for direct callers.
         if purpose not in get_args(EmbeddingPurpose):
             raise ValueError("Invalid embedding purpose")
+        self._before_batch = before_batch
         self._purpose = purpose
         self.client = client
         self.model = model
@@ -34,6 +42,8 @@ class Embedder:
         vectors = []
         for start in range(0, len(texts), _BATCH_SIZE):
             batch = texts[start : start + _BATCH_SIZE]
+            if self._before_batch is not None:
+                await self._before_batch()
             require_egress(self._purpose)
             response = await self.client.embeddings.create(
                 model=self.model, input=batch

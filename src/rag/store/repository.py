@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rag.config import settings
 from rag.models.chunk import Chunk
 from rag.models.document import Document
+from rag.store.directory import owned_by, verify_writer
 
 
 @dataclass(frozen=True)
@@ -75,11 +76,12 @@ class Repository:
     async def soft_delete(self, document_id: uuid.UUID, *, owner_id: str) -> bool:
         """Do not distinguish an absent document from a different owner's."""
         async with self.session.begin():
+            await verify_writer(self.session, owner_id)
             result = await self.session.scalar(
                 update(Document)
                 .where(
                     Document.id == document_id,
-                    Document.owner_id == owner_id,
+                    owned_by(owner_id),
                     Document.deleted_at.is_(None),
                 )
                 .values(deleted_at=func.now())

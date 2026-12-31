@@ -11,7 +11,7 @@ from rag.api.deps import get_client
 from rag.config import settings
 from rag.main import create_app
 
-pytestmark = pytest.mark.usefixtures("mock_model_permissions")
+pytestmark = pytest.mark.usefixtures("mock_model_permissions", "directory")
 
 
 async def test_gateway_to_postgres_round_trip(db_session, monkeypatch):

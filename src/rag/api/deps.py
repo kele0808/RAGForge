@@ -20,6 +20,7 @@ from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.rerank import CrossEncoderReranker
 from rag.retrieve.service import RetrieveService
 from rag.retrieve.vector import VectorSearcher
+from rag.store.directory import require_active, resolve_subject
 from rag.store.repository import Repository
 from rag.types import Answer
 
@@ -49,6 +50,14 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
         yield session
 
 
+async def authenticate_principal(
+    request: Request, session: Annotated[AsyncSession, Depends(get_session)]
+) -> None:
+    # End this read before upload/delete start their own transactions.
+    async with session.begin():
+        request.state.user_id = await resolve_subject(session, request.state.user_id)
+
+
 async def get_client(request: Request) -> AsyncOpenAI:
     if request.app.state.client is None:
         raise HTTPException(503)
@@ -56,6 +65,8 @@ async def get_client(request: Request) -> AsyncOpenAI:
 
 
 async def get_document_embedder(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
     client: Annotated[AsyncOpenAI, Depends(get_client)],
 ) -> Embedder:
     return Embedder(
@@ -63,6 +74,7 @@ async def get_document_embedder(
         settings.embedding_model,
         settings.embedding_dim,
         purpose="document_embedding",
+        before_batch=partial(require_active, session, request.state.user_id),
     )
 
 
@@ -83,6 +95,7 @@ async def get_retrieve_service(
         settings.embedding_model,
         settings.embedding_dim,
         purpose="query_embedding",
+        before_batch=partial(require_active, session, request.state.user_id),
     )
     return RetrieveService(
         LexicalSearcher(session),
