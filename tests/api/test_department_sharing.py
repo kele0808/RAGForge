@@ -1,7 +1,7 @@
 """Real SQL privileges, request scope and in-flight changes with offline inference."""
 
 from types import SimpleNamespace
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from sqlalchemy import text
@@ -16,28 +16,12 @@ GRANT = """SELECT public.grant_department_read(:dept, :doc, statement_timestamp(
 
 
 @pytest.fixture
-async def share(documents, db_session, directory):
+async def share(documents, grant_reader):
     http, _ = documents
     response = await http.post(
         "/documents", files={"file": ("rule.md", b"private policy.")}
     )
-    params = {
-        "doc": UUID(response.json()["document_id"]),
-        "dept": uuid4(),
-        "owner": directory["alice"],
-        "reader": uuid4(),
-        "outsider": directory["bob"],
-    }
-    for statement in (
-        "INSERT INTO principals SELECT :reader, tenant_id, 'reader', true FROM principals WHERE id=:owner",
-        "INSERT INTO departments SELECT :dept, tenant_id FROM principals WHERE id=:owner",
-        "INSERT INTO department_members SELECT :dept, tenant_id, :reader FROM principals WHERE id=:owner",
-        "INSERT INTO department_managers SELECT :dept, tenant_id, :owner, session_user, (SELECT oid FROM pg_catalog.pg_roles WHERE rolname=session_user) FROM principals WHERE id=:owner",
-    ):
-        await db_session.execute(text(statement), params)
-    params["grant_id"] = await db_session.scalar(text(GRANT), params)
-    await db_session.commit()
-    return params
+    return await grant_reader(UUID(response.json()["document_id"]))
 
 
 async def search(http):

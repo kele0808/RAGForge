@@ -2,7 +2,7 @@
 
 [决策索引](README.md) · [第 2 题](01-ingestion-and-access.md#q02) · [第 3 题](01-ingestion-and-access.md#q03) · [第 12 题](03-evidence-and-diagnosis.md#q12) · [开源方案与论文](../research/temporal-knowledge.md)
 
-**状态**　办理与审计的时间口径、签发主体已确认。下文的数据结构、权限分工和异常处理是设计建议，尚未实施。现有 `/chat` 不能据此承诺制度有效性。
+**部分落地**　[Step 28](../spec/28-policy-evidence.md) 已接入独立签发和查证，以下为原始设计及后续目标。普通聊天不能据此承诺制度有效性。
 
 ## 两项已确认的决定
 

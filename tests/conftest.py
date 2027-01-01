@@ -36,7 +36,9 @@ async def db_session(_migrated_test_db):
     finally:
         async with engine.begin() as conn:
             await conn.execute(
-                text("TRUNCATE documents, chunks, principals, departments CASCADE")
+                text(
+                    "TRUNCATE documents, chunks, principals, departments, policy_scopes CASCADE"
+                )
             )
         await engine.dispose()
 
@@ -91,7 +93,12 @@ def reviewed_url(_migrated_test_db):
     yield from _runtime_login(worker=False, reviewed=True)
 
 
-def _runtime_login(*, worker: bool, reviewed: bool = False):
+@pytest.fixture(scope="session")
+def publisher_url(_migrated_test_db):
+    yield from _runtime_login(worker=False, publisher=True)
+
+
+def _runtime_login(*, worker: bool, reviewed: bool = False, publisher: bool = False):
     """Exercise the actual runtime privileges on disposable logins."""
     import secrets
 
@@ -108,6 +115,14 @@ def _runtime_login(*, worker: bool, reviewed: bool = False):
             )
         )
         try:
+            if publisher:
+                conn.execute(
+                    sql.SQL(
+                        "GRANT EXECUTE ON FUNCTION public.issue_policy(uuid,bigint,uuid,jsonb,text) TO {}"
+                    ).format(role)
+                )
+                yield _TEST_DB_URL.replace("rag:rag@", f"{name}:{password}@")
+                return
             conn.execute(
                 sql.SQL(
                     "GRANT SELECT ON public.documents, public.chunks TO {}"
@@ -135,7 +150,7 @@ def _runtime_login(*, worker: bool, reviewed: bool = False):
             else:
                 conn.execute(
                     sql.SQL(
-                        "GRANT EXECUTE ON FUNCTION public.upload_withdrawn(text[]), public.withdraw_document(uuid), public.ingestion_receipt(uuid,boolean), public.accept_ingestion(uuid,text,text) TO {}"
+                        "GRANT EXECUTE ON FUNCTION public.upload_withdrawn(text[]), public.withdraw_document(uuid), public.ingestion_receipt(uuid,boolean), public.accept_ingestion(uuid,text,text),public.resolve_policy(uuid,date,bigint) TO {}"
                     ).format(role)
                 )
             yield _TEST_DB_URL.replace("rag:rag@", f"{name}:{password}@")
@@ -156,7 +171,7 @@ async def register_source(db_session, monkeypatch):
 
     monkeypatch.setattr(settings, "ingestion_bucket", "approved-archive")
 
-    async def register(actor):
+    async def register(actor, content="approved"):
         registration = uuid4()
         await db_session.execute(
             text("""
@@ -166,8 +181,10 @@ async def register_source(db_session, monkeypatch):
             {
                 "id": registration,
                 "actor": actor,
-                "raw": sha256(b"approved").hexdigest(),
-                "review": review_digest("file.md", b"approved", [Section("approved")]),
+                "raw": sha256(content.encode()).hexdigest(),
+                "review": review_digest(
+                    "file.md", content.encode(), [Section(content)]
+                ),
             },
         )
         await db_session.commit()

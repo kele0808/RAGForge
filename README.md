@@ -241,3 +241,5 @@ Run `uv run --locked python scripts/evaluate_chinese.py` for paired offline meas
 [Step 16](docs/spec/16-response-visibility.md) checks the owner, readiness, deletion state, text, page and source in one additional SQL statement before returning evidence. A stale hit clears the entire `/retrieve` result. A change to any packed passage, including uncited background, suppresses the whole `/chat` answer with `no_evidence`. The check cannot retract model inputs or cover changes after its snapshot. Standalone graph callers need a ContextReader with a READ COMMITTED session on the primary.
 
 The [research tracker](docs/research/README.md) links 33 business questions to code, tests and remaining work. Update it with each research note and run `uv run --extra dev pytest tests/architecture/test_research_coverage.py`.
+
+[Policy evidence](docs/spec/28-policy-evidence.md) is opt-in for reviewed deployments. Use /policies/lookup with an explicit scope and business date, or /policies/replay with a recorded batch and audit access. Chat does not determine applicability.

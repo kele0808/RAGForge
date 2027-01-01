@@ -168,3 +168,30 @@ async def check_ingestion_role(engine: AsyncEngine, *, worker: bool) -> None:
         )
     if not safe:
         raise RuntimeError("Invalid ingestion role separation")
+
+    await _check_policy_role(engine, worker=worker)
+
+
+async def _check_policy_role(engine: AsyncEngine, *, worker: bool) -> None:
+    """The application can resolve a schedule but cannot edit or sign one."""
+    async with engine.connect() as connection:
+        safe = await connection.scalar(
+            text("""
+          SELECT (NOT :required OR has_function_privilege('public.resolve_policy(uuid,date,bigint)','EXECUTE'))
+            AND (NOT :worker OR NOT has_function_privilege('public.resolve_policy(uuid,date,bigint)','EXECUTE'))
+            AND NOT has_function_privilege('public.issue_policy(uuid,bigint,uuid,jsonb,text)','EXECUTE')
+            AND NOT EXISTS (
+              SELECT FROM unnest(ARRAY['public.policy_scopes','public.policy_batches',
+                'public.policy_publishers','public.policy_auditors']::regclass[]) t(id)
+              WHERE has_any_column_privilege(t.id,'SELECT,INSERT,UPDATE')
+                OR has_table_privilege(t.id,'DELETE,TRUNCATE,TRIGGER')
+                OR pg_has_role(current_user,(SELECT relowner FROM pg_class WHERE oid=t.id),'MEMBER')
+            )
+        """),
+            {
+                "required": settings.policy_lookup_enabled and not worker,
+                "worker": worker,
+            },
+        )
+    if not safe:
+        raise RuntimeError("Policy governance requires an independent publisher")

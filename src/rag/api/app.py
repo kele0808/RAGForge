@@ -11,6 +11,7 @@ from rag.api.routes.chat import router as chat_router
 from rag.api.routes.documents import router as ingest_router
 from rag.api.routes.health import health, ready
 from rag.api.routes.ingestion_jobs import router as jobs_router
+from rag.api.routes.policies import router as policies_router
 from rag.api.routes.retrieval import router as retrieve_router
 
 
@@ -32,7 +33,13 @@ def create_app() -> FastAPI:
         status: {"model": Problem}
         for status in (400, 401, 403, 413, 422, 429, 500, 502, 503, 504)
     }
-    for router in (ingest_router, jobs_router, retrieve_router, chat_router):
+    for router in (
+        ingest_router,
+        jobs_router,
+        policies_router,
+        retrieve_router,
+        chat_router,
+    ):
         app.include_router(
             router,
             dependencies=[Depends(identity), Depends(authenticate_principal)],

@@ -1,6 +1,6 @@
 # 研究落地与实施顺序
 
-[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 27 存量隔离](../spec/27-publication-visibility.md)
+[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 28 制度查证](../spec/28-policy-evidence.md)
 
 题号对应业务问题，覆盖表示已评估，不能说明功能全部可用。状态只描述证据列中的交付范围。每次改动先找相关行，复核研究结论、适用条件、对照实现和未解决风险。评审时同步更新代码、测试、限制与下一步。模型、授权、数据分布或费用变化也触发重评。
 
@@ -24,7 +24,7 @@
 | [证据管线](evidence-pipeline.md) | 部分落地 | 8,18,19,28 | [Step 13](../spec/13-evidence-pipeline.md) · [父子切分](../../src/rag/ingest/hierarchy.py) · [测试](../../tests/ingest/test_hierarchy.py) | 语义边界可选。FAQ 与长文混排、近重复挤占时按文种比较覆盖与成本 |
 | [查询分路](query-planning.md) | 部分落地 | 7,8,26,29 | [Step 14](../spec/14-query-planning.md) · [原问与编号](../../src/rag/retrieve/planning.py) · [测试](../../tests/retrieve/test_query_plan.py) | 未启用 HyDE。私有术语优先核验词表，跨语言扩展前验证主体和否定不漂移 |
 | [中文双字](chinese-retrieval.md) | 按需启用 | 5,7,16,29 | [Step 15](../spec/15-chinese-retrieval.md) · [词法召回](../../src/rag/retrieve/lexical.py) · [测试](../../tests/retrieve/test_chinese.py) | 拆分追问有退化，保留默认关闭。生产语料验证延迟和写放大后再评审 |
-| [制度时效](temporal-knowledge.md) | 待实施 | 2,3,12 | [业务口径](../architecture-decisions/09-policy-lifecycle.md) · [发布批次](../architecture-decisions/10-policy-integration.md) | 接入签发权限、原件和业务日期，区分办理、审计及安全撤回 |
+| [制度时效](temporal-knowledge.md) | 部分落地 | 2,3,12 | [签发](../../alembic/versions/0017_policy_schedules.py) · [查证](../../src/rag/retrieve/policy.py) · [回放与失权](../../tests/api/test_policy_evidence.py) | 补齐可信业务范围映射、例外完整性复核和灾备恢复演练 |
 | [授权一致性](authorization-consistency.md) | 部分落地 | 4,22,31 | [Step 20](../spec/20-row-security.md) · [事务身份](../../src/rag/store/row_security.py) · [隔离](../../tests/store/test_row_security.py) · [Step 19](../spec/19-department-sharing.md) · [读范围](../../src/rag/retrieve/acl.py) · [共享回归](../../tests/api/test_department_sharing.py) · [角色验证](../../tests/store/department_roles.sql) · [Step 18](../spec/18-principal-directory.md) · [目录](../../src/rag/store/directory.py) · [绑定与重放](../../tests/api/test_document_formats.py) · [Step 17](../spec/17-model-egress.md) · [用途检查](../../src/rag/providers/egress.py) · [外发回归](../../tests/api/test_document_formats.py) · [Step 16](../spec/16-response-visibility.md) · [复查](../../src/rag/retrieve/context.py) · [并发回归](../../tests/api/test_response_visibility.py) · [共享提案](../architecture-decisions/11-department-access.md) | 已有所有者、证据快照复核和部署级外发许可。已有单轮部门共享，待补历史溯源和租户级出域策略 |
 | [过滤与证据](filtered-evidence.md) | 部分落地 | 9,16,20,25,27 | [扫描](../../src/rag/retrieve/scanning.py) · [回归](../../tests/retrieve/test_filtered_scan.py) · [对照](../../src/rag/eval/filtered_neighbors.py) ·  [扫描与必要证据](../architecture-decisions/12-evidence-sufficiency.md) | 可选迭代与精确探测已接入，待真实分布压测。否定与客户模板需受控属性 |
 | [查询编排](query-orchestration.md) | 待实施 | 8,14,20,26,30,33 | [路由](../architecture-decisions/13-query-routing.md) · [计算与汇总](../architecture-decisions/14-computation-and-coverage.md) · [多源](../architecture-decisions/15-source-orchestration.md) | 可信全集支持排除和穷举后再开放。计算需公式与引文，实时源需时限和读取授权 |

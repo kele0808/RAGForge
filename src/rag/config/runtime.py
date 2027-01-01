@@ -48,6 +48,7 @@ class Settings(BaseSettings):
         default="", pattern=r"^(?:[a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$"
     )
     ingestion_mode: Literal["auto", "reviewed", "mixed"] = "auto"
+    policy_lookup_enabled: bool = False
     han_bigram_enabled: bool = False
     vector_scan_timeout_ms: int = Field(default=0, ge=0, le=30000)
     vector_exact_limit: int = Field(default=0, ge=0, le=4096)

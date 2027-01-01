@@ -96,3 +96,33 @@ async def documents(db_session, monkeypatch):
     ):
         app.state.reranker = FakeReranker()
         yield client, model
+
+
+@pytest.fixture
+async def grant_reader(db_session, directory):
+    from uuid import uuid4
+
+    from sqlalchemy import text
+
+    async def grant(document_id):
+        GRANT = """SELECT public.grant_department_read(:dept, :doc, statement_timestamp(),
+            statement_timestamp() + interval '1 hour', 'approved')"""
+        params = {
+            "doc": document_id,
+            "dept": uuid4(),
+            "owner": directory["alice"],
+            "reader": uuid4(),
+            "outsider": directory["bob"],
+        }
+        for statement in (
+            "INSERT INTO principals SELECT :reader, tenant_id, 'reader', true FROM principals WHERE id=:owner",
+            "INSERT INTO departments SELECT :dept, tenant_id FROM principals WHERE id=:owner",
+            "INSERT INTO department_members SELECT :dept, tenant_id, :reader FROM principals WHERE id=:owner",
+            "INSERT INTO department_managers SELECT :dept, tenant_id, :owner, session_user, (SELECT oid FROM pg_catalog.pg_roles WHERE rolname=session_user) FROM principals WHERE id=:owner",
+        ):
+            await db_session.execute(text(statement), params)
+        params["grant_id"] = await db_session.scalar(text(GRANT), params)
+        await db_session.commit()
+        return params
+
+    return grant

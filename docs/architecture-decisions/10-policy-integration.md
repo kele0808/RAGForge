@@ -2,7 +2,7 @@
 
 [决策索引](README.md) · [业务口径与案例](09-policy-lifecycle.md) · [比较依据](../research/temporal-knowledge.md)
 
-**设计提案，尚未实施。** 本文以 [df8aa6d](https://github.com/kele0808/RAGForge/tree/df8aa6d1c911f55480065076a8e76e4c03ba077b) 为基线。仅讨论独立受权发布者签发的制度，保留普通资料原有用途。下文名称用于说明数据关系，不代表已有表或接口。
+**部分落地**　[Step 28](../spec/28-policy-evidence.md) 已接入独立签发和查证，以下为原始设计及后续目标。普通聊天不能据此承诺制度有效性。
 
 ## 先解决现有规格中的三个空缺
 
