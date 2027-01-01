@@ -75,7 +75,7 @@ class IngestPipeline:
 
 async def prepare_chunks(
     sections: list[Section],
-    embedder: Embedder,
+    embedder: Embedder | None,
     chunker: Callable[[str], Sequence[str]] | None = None,
 ) -> list[NewChunk]:
     """Build the complete publication batch without acquiring a database session."""
@@ -92,7 +92,12 @@ async def prepare_chunks(
                         raise DocumentTooLarge
     if not pieces:
         raise InvalidDocument("no chunks")
-    vectors = await embedder.embed_text([piece.content for piece in pieces])
+    # A restricted registration deliberately carries no model capability.
+    vectors = (
+        [None] * len(pieces)
+        if embedder is None
+        else await embedder.embed_text([piece.content for piece in pieces])
+    )
     return [
         NewChunk(
             content=piece.content,

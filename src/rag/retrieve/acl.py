@@ -22,7 +22,7 @@ def bind_read_scope(session: AsyncSession, user_id: str, *, has_history: bool) -
 
 
 def visible_clause(
-    user_id: str, session: AsyncSession | None = None
+    user_id: str, session: AsyncSession | None = None, *, policy_lookup: bool = False
 ) -> ColumnElement[bool]:
     """Use a semi-join so overlapping grants cannot duplicate a ranked hit."""
     if not user_id.strip():
@@ -45,4 +45,6 @@ def visible_clause(
             )
         else:
             permitted &= Document.publication_job_id.is_not(None)
+    if not policy_lookup:
+        permitted &= Document.evidence_only.is_(False)
     return permitted & (Document.status == "ready") & Document.deleted_at.is_(None)

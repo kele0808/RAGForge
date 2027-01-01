@@ -186,10 +186,10 @@ def _prepare(sections: list[Section]) -> list[tuple[Section, list[_Unit]]]:
     return parents
 
 
-async def plan_chunks(sections: list[Section], encoder: Embedder) -> list[Piece]:
+async def plan_chunks(sections: list[Section], encoder: Embedder | None) -> list[Piece]:
     # Punctuation-heavy documents can contain hundreds of thousands of units.
     parents = await asyncio.to_thread(_prepare, sections)
-    cuts = await _boundaries(parents, encoder)
+    cuts = None if encoder is None else await _boundaries(parents, encoder)
     version = "structure-v1" if cuts is None else "semantic-v1"
     chunks = []
     parent_index = 0

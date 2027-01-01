@@ -31,8 +31,8 @@ class Chunk(Base):
     section_start: Mapped[int | None] = mapped_column(Integer)
     split_version: Mapped[str | None] = mapped_column(String(32))
     tsv: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
-    embedding: Mapped[list[float]] = mapped_column(
-        Vector(EMBEDDING_DIM), nullable=False
+    embedding: Mapped[list[float] | None] = mapped_column(
+        Vector(EMBEDDING_DIM), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

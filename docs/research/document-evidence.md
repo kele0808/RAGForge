@@ -49,3 +49,9 @@ RAGFlow DeepDoc 的版面模型可提供更细定位，但引入第二套提取�
 ## 受控入库如何防止绕开审核
 
 [Step 26](../spec/26-reviewed-ingestion.md) 把审核要求放到网关后、正文读取前，再限制同步管线和 API 账号。借鉴 [PostgreSQL 权限检查函数](https://www.postgresql.org/docs/16/functions-info.html#FUNCTIONS-INFO-ACCESS-TABLE)，使用 has_any_column_privilege 核对任意列的写权。只撤销表级 INSERT 可能留下单列授权。相比只给上传页面增加审核按钮，这个边界覆盖旧客户端与直接管线调用。代价是部署需分离写入身份，混合模式仍需网关管控。解析器和审核人仍可能漏掉隐藏内容，审核凭据不证明业务结论正确。
+
+## Step 31 用途隔离要早于分段
+
+RAGFlow 的[检索可用性过滤](https://github.com/infiniflow/ragflow/blob/v0.20.5/rag/nlp/search.py#L58-L75)能缩小候选，但无法追回入库时已提交的模型请求。只跳过最终向量化也会遗漏语义边界的模型调用。采用 [PostgreSQL 限制性行策略](https://www.postgresql.org/docs/16/ddl-rowsecurity.html)与审批用途同时校验，入库时不给切分器模型客户端。按 [pgvector 的索引规则](https://github.com/pgvector/pgvector/blob/v0.8.0/README.md#why-are-there-less-results-for-a-query-after-adding-an-hnsw-index)，NULL 向量不进入 HNSW。这样保留原文、位置和历史授权关系，代价是放弃普通搜索并承担同库原文及表达式索引的保护责任。
+
+[集成用例](../../tests/api/policies/test_evidence_only.py)对同一份文件验证签发后能回放，普通聊天无材料，删除后拒绝查证。测试使用真实数据库、模拟对象存储与模型，没有验证企业网络边界。若部署要求工作进程物理上无法联网，应分离对象存储及工作负载身份，再验收出站网络策略。

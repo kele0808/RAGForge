@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from contextlib import suppress
+from contextlib import AsyncExitStack, suppress
 from functools import partial
 
 from openai import AsyncOpenAI
@@ -31,13 +31,15 @@ logger = logging.getLogger(__name__)
 async def run_one(
     sessions: async_sessionmaker[AsyncSession],
     storage: VersionStore,
-    client: AsyncOpenAI,
+    client: AsyncOpenAI | None,
 ) -> bool:
     if not settings.ingestion_bucket:
         raise RuntimeError("No reviewed object store")
-    require_egress("document_embedding")
+    local_only = (
+        client is None or "document_embedding" not in settings.model_egress_allowed
+    )
     async with sessions() as session:
-        lease = await claim_job(session)
+        lease = await claim_job(session, local_only=local_only)
         if lease is None:
             return False
         bind_transactions(session, lease.owner)
@@ -58,13 +60,18 @@ async def run_one(
                 sections = await parse_upload(source.source, raw)
                 if review_digest(source.source, raw, sections) != source.review_digest:
                     raise InvalidDocument("Review does not match parser output")
-                embedder = Embedder(
-                    client,
-                    settings.embedding_model,
-                    settings.embedding_dim,
-                    purpose="document_embedding",
-                    before_batch=partial(authorize_batch, session, lease),
-                )
+                embedder = None
+                if not source.evidence_only:
+                    if client is None:
+                        raise RuntimeError("Missing embedding client")
+                    require_egress("document_embedding")
+                    embedder = Embedder(
+                        client,
+                        settings.embedding_model,
+                        settings.embedding_dim,
+                        purpose="document_embedding",
+                        before_batch=partial(authorize_batch, session, lease),
+                    )
                 chunks = await prepare_chunks(sections, embedder)
                 await publish(session, lease, source.source, chunks)
             return True
@@ -80,24 +87,31 @@ async def run_one(
 
 
 async def main() -> None:
-    if not settings.ingestion_bucket or not settings.openai_api_key:
+    if not settings.ingestion_bucket:
         raise RuntimeError("Worker configuration incomplete")
-    require_egress("document_embedding")
     engine = create_runtime_engine(settings.database_url)
     try:
         await check_ingestion_role(engine, worker=True)
         sessions = async_sessionmaker(engine, expire_on_commit=False)
-        with open_store() as storage:
-            async with AsyncOpenAI(
-                api_key=settings.openai_api_key, max_retries=0
-            ) as client:
-                while True:
-                    try:
-                        if not await run_one(sessions, storage, client):
-                            await asyncio.sleep(2)
-                    except StorageUnavailable:
-                        logger.warning("Object storage unavailable, pausing ingestion")
-                        await asyncio.sleep(30)
+        async with AsyncExitStack() as stack:
+            storage = stack.enter_context(open_store())
+            client = None
+            if (
+                settings.openai_api_key
+                and "document_embedding" in settings.model_egress_allowed
+            ):
+                client = await stack.enter_async_context(
+                    AsyncOpenAI(api_key=settings.openai_api_key, max_retries=0)
+                )
+            else:
+                logger.info("Worker restricted to evidence-only registrations")
+            while True:
+                try:
+                    if not await run_one(sessions, storage, client):
+                        await asyncio.sleep(2)
+                except StorageUnavailable:
+                    logger.warning("Object storage unavailable, pausing ingestion")
+                    await asyncio.sleep(30)
     finally:
         await engine.dispose()
 

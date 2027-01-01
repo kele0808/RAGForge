@@ -165,6 +165,8 @@ async def test_migration_recovers_only_matching_receipts(
 
     scripts = ScriptDirectory(str(Path(__file__).resolve().parents[2] / "alembic"))
     migration = scripts.get_revision("0016").module
+    # Unwind later revisions before dropping columns used by their triggers.
+    newer = [r.module for r in scripts.iterate_revisions("head", "0016")]
 
     def apply(session, step):
         with Operations.context(MigrationContext.configure(session.connection())):
@@ -198,8 +200,12 @@ async def test_migration_recovers_only_matching_receipts(
         )
     await db_session.commit()
     try:
+        for revision in newer:
+            await db_session.run_sync(apply, revision.downgrade)
         await db_session.run_sync(apply, migration.downgrade)
         await db_session.run_sync(apply, migration.upgrade)
+        for revision in reversed(newer):
+            await db_session.run_sync(apply, revision.upgrade)
         rows = (
             await db_session.scalars(
                 text("SELECT id FROM documents WHERE publication_job_id IS NOT NULL")

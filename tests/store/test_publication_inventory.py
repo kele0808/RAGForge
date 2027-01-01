@@ -38,7 +38,7 @@ async def test_report_counts_each_document_once(db_session):
     }
 
 
-@pytest.mark.parametrize("change", ["policy", "foreign_key"])
+@pytest.mark.parametrize("change", ["policy", "foreign_key", "evidence", "trigger"])
 async def test_schema_drift_stops_startup(db_session, change):
     from sqlalchemy import text
 
@@ -46,7 +46,15 @@ async def test_schema_drift_stops_startup(db_session, change):
 
     connection = await db_session.connection()
     await check_publication_schema(connection)
-    if change == "policy":
+    if change == "evidence":
+        await connection.execute(
+            text("ALTER POLICY restrict_evidence ON documents USING (true)")
+        )
+    elif change == "trigger":
+        await connection.execute(
+            text("ALTER TABLE chunks DISABLE TRIGGER guard_evidence_chunk")
+        )
+    elif change == "policy":
         await connection.execute(
             text("ALTER POLICY require_publication ON documents USING (true)")
         )
@@ -63,3 +71,14 @@ async def test_schema_drift_stops_startup(db_session, change):
     with pytest.raises(RuntimeError, match="publication"):
         await check_publication_schema(connection)
     await db_session.rollback()
+
+
+async def test_evidence_trigger_functions_are_private(db_session):
+    from sqlalchemy import text
+
+    assert not await db_session.scalar(
+        text("""
+        SELECT has_function_privilege('public','public.guard_evidence_document()','EXECUTE')
+            OR has_function_privilege('public','public.guard_evidence_chunk()','EXECUTE')
+    """)
+    )

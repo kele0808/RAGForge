@@ -15,7 +15,7 @@
 
 ## 部署与最小授权
 
-先用表主执行 `alembic upgrade head` 至少至 0016，先按 [Step 27](27-publication-visibility.md) 停写、排空旧工作进程并盘点。API、工作进程、审核人分别使用独立登录与私有网络。API 沿用 [Step 20](20-row-security.md) 的 rag_api 授权。仅审批模式必须去掉 documents 和 chunks 的 INSERT，另执行下列授权。审核人应使用具名账号，凭证由部署系统提供。启用前逐一核验实际权限，禁止非继承的隐藏角色成员关系。
+先用表主执行 `alembic upgrade head` 至 0018，先按 [Step 27](27-publication-visibility.md) 停写、排空旧工作进程并盘点。API、工作进程、审核人分别使用独立登录与私有网络。API 沿用 [Step 20](20-row-security.md) 的 rag_api 授权。仅审批模式必须去掉 documents 和 chunks 的 INSERT，另执行下列授权。审核人应使用具名账号，凭证由部署系统提供。启用前逐一核验实际权限，禁止非继承的隐藏角色成员关系。
 
 ```sql
 GRANT EXECUTE ON FUNCTION public.accept_ingestion(uuid,text,text),
@@ -27,13 +27,13 @@ GRANT SELECT, INSERT ON public.documents, public.chunks TO rag_worker;
 GRANT SELECT ON public.principals, public.legacy_bindings TO rag_worker;
 GRANT EXECUTE ON FUNCTION public.lock_active_principal(uuid), public.rag_actor(),
   public.department_documents(uuid), public.reviewed_source(uuid,uuid,text) TO rag_worker;
-GRANT SELECT(id,bucket) ON public.ingestion_sources TO rag_worker;
+GRANT SELECT(id,bucket,evidence_only) ON public.ingestion_sources TO rag_worker;
 GRANT SELECT, UPDATE(state,attempt,lease_until,batches,document_id)
   ON public.ingestion_jobs TO rag_worker;
 
 CREATE ROLE rag_reviewer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 GRANT USAGE ON SCHEMA public TO rag_reviewer;
-GRANT INSERT(principal_id,bucket,object_key,version_id,source,raw_digest,review_digest,expires_at),
+GRANT INSERT(principal_id,bucket,object_key,version_id,source,raw_digest,review_digest,expires_at,evidence_only),
   SELECT(id), UPDATE(revoked_at) ON public.ingestion_sources TO rag_reviewer;
 ```
 
@@ -49,7 +49,7 @@ RETURNING id;
 UPDATE public.ingestion_sources SET revoked_at=clock_timestamp() WHERE id=:registration_id;
 ```
 
-3. API 和工作进程设置相同 INGESTION_BUCKET，分别注入对应的 DATABASE_URL。工作进程独立配置 AWS 区域、工作负载身份、OPENAI_API_KEY 和 MODEL_EGRESS_ALLOWED='["document_embedding"]'。保持当前生产模型、维度和解析版本一致。执行 `uv sync --locked --extra worker` 后以进程管理器运行 `uv run --no-sync python -m rag.ingest.job_worker`。配置为空时禁止受理。不得使用 SDK 调试日志记录对象路径或模型载荷。
+3. API 和工作进程设置相同 INGESTION_BUCKET，分别注入对应的 DATABASE_URL。仅查证登记见 [Step 31](31-evidence-only.md)。处理普通资料的工作进程独立配置 AWS 区域、工作负载身份、OPENAI_API_KEY 和 MODEL_EGRESS_ALLOWED='["document_embedding"]'。保持当前生产模型、维度和解析版本一致。执行 `uv sync --locked --extra worker` 后以进程管理器运行 `uv run --no-sync python -m rag.ingest.job_worker`。配置为空时禁止受理。不得使用 SDK 调试日志记录对象路径或模型载荷。
 
 ## 客户端与故障恢复
 

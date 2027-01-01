@@ -102,6 +102,12 @@ async def check_publication_schema(connection: AsyncConnection) -> None:
         "((publication_job_id IS NOT NULL) OR ( SELECT "
         "has_table_privilege('public.documents'::text, 'INSERT'::text) AS has_table_privilege))"
     )
+    evidence = (
+        "((NOT evidence_only) OR ((current_setting('rag.evidence_access'::text, true) = 'lookup'::text) "
+        "AND has_function_privilege('public.resolve_policy(uuid,date,bigint)'::text, 'EXECUTE'::text)) "
+        "OR ((current_setting('rag.evidence_access'::text, true) = 'publish'::text) "
+        "AND has_function_privilege('public.reviewed_source(uuid,uuid,text)'::text, 'EXECUTE'::text)))"
+    )
     valid = await connection.scalar(
         text("""
         SELECT EXISTS (
@@ -109,6 +115,17 @@ async def check_publication_schema(connection: AsyncConnection) -> None:
             WHERE polrelid='public.documents'::regclass AND polname='require_publication'
               AND polcmd='r' AND NOT polpermissive AND polroles=ARRAY[0::oid]
               AND pg_catalog.pg_get_expr(polqual,polrelid)=:predicate
+        ) AND EXISTS (
+            SELECT FROM pg_catalog.pg_policy
+            WHERE polrelid='public.documents'::regclass AND polname='restrict_evidence'
+              AND polcmd='r' AND NOT polpermissive AND polroles=ARRAY[0::oid]
+              AND pg_catalog.pg_get_expr(polqual,polrelid)=:evidence
+        ) AND 2=(
+            SELECT count(*) FROM pg_catalog.pg_trigger
+            WHERE tgenabled IN ('O','A') AND (tgrelid,tgname,tgfoid) IN (
+              ('public.documents'::regclass,'guard_evidence_document','public.guard_evidence_document()'::regprocedure),
+              ('public.chunks'::regclass,'guard_evidence_chunk','public.guard_evidence_chunk()'::regprocedure)
+            )
         ) AND EXISTS (
             SELECT FROM pg_catalog.pg_constraint c
             WHERE conrelid='public.documents'::regclass AND conname='fk_document_publication'
@@ -124,7 +141,7 @@ async def check_publication_schema(connection: AsyncConnection) -> None:
                   = ARRAY['id','document_id','principal_id']
         )
     """),
-        {"predicate": expected},
+        {"predicate": expected, "evidence": evidence},
     )
     if not valid:
         raise RuntimeError("Invalid publication policy or receipt constraint")
@@ -147,7 +164,7 @@ async def check_ingestion_role(engine: AsyncEngine, *, worker: bool) -> None:
               AND NOT EXISTS (
                 SELECT FROM pg_catalog.pg_attribute WHERE attrelid='public.ingestion_sources'::regclass
                 AND attnum>0 AND NOT attisdropped AND
-                  has_column_privilege(attrelid,attnum,'SELECT')<>(:worker AND attname IN ('id','bucket'))
+                  has_column_privilege(attrelid,attnum,'SELECT')<>(:worker AND attname IN ('id','bucket','evidence_only'))
               )
               AND NOT has_table_privilege('public.ingestion_sources','DELETE,TRUNCATE,TRIGGER')
               AND NOT has_table_privilege('public.ingestion_jobs','DELETE,TRUNCATE,TRIGGER')

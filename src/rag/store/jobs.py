@@ -37,7 +37,7 @@ class Lease:
         }
 
 
-async def claim_job(session: AsyncSession) -> Lease | None:
+async def claim_job(session: AsyncSession, *, local_only: bool = False) -> Lease | None:
     """Reap at most 32 abandoned attempts, then claim one without blocking peers."""
     async with session.begin():
         # A lost response after dispatch may still be billable. Never auto-replay it.
@@ -60,7 +60,7 @@ async def claim_job(session: AsyncSession) -> Lease | None:
                 text("""
             WITH candidate AS (
               SELECT id FROM public.ingestion_jobs
-              WHERE registration_id IN (SELECT id FROM public.ingestion_sources WHERE bucket=:bucket) AND state IN ('queued','running') AND batches=0 AND attempt<3
+              WHERE registration_id IN (SELECT id FROM public.ingestion_sources WHERE bucket=:bucket AND (NOT :local_only OR evidence_only)) AND state IN ('queued','running') AND batches=0 AND attempt<3
                 AND (state='queued' OR lease_until<=clock_timestamp())
               ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
             )
@@ -69,7 +69,7 @@ async def claim_job(session: AsyncSession) -> Lease | None:
             FROM candidate WHERE j.id=candidate.id
             RETURNING j.id,j.principal_id,j.registration_id,j.attempt
         """),
-                {"bucket": settings.ingestion_bucket},
+                {"bucket": settings.ingestion_bucket, "local_only": local_only},
             )
         ).one_or_none()
         return Lease(*row) if row else None
@@ -89,15 +89,17 @@ class ApprovedSource:
     source: str
     raw_digest: str
     review_digest: str
+    evidence_only: bool = False
 
 
 async def _approval(session: AsyncSession, lease: Lease) -> ApprovedSource:
     # Lock the immutable approval through this short admission or publication.
     await verify_writer(session, lease.owner)
+    await session.execute(text("SET LOCAL rag.evidence_access = 'publish'"))
     row = (
         await session.execute(
             text("""
-        SELECT bucket,object_key,version_id,source,raw_digest,review_digest
+        SELECT bucket,object_key,version_id,source,raw_digest,review_digest,evidence_only
         FROM public.reviewed_source(:registration,:actor,:bucket)
     """),
             lease.params() | {"bucket": settings.ingestion_bucket},
@@ -122,7 +124,8 @@ async def source_for(session: AsyncSession, lease: Lease) -> ApprovedSource:
 async def authorize_batch(session: AsyncSession, lease: Lease) -> None:
     """Durably reserve one dispatch before leaving the database transaction."""
     async with session.begin():
-        await _approval(session, lease)
+        if (await _approval(session, lease)).evidence_only:
+            raise LeaseLost
         if not await session.scalar(
             text(f"""
             UPDATE public.ingestion_jobs SET batches=batches+1
@@ -139,18 +142,22 @@ async def publish(
     session: AsyncSession, lease: Lease, source: str, chunks: list[NewChunk]
 ) -> None:
     """Fence both sides of the flush. A lost lease rolls back the entire index."""
-    if not chunks or any(not any(array("f", c.embedding)) for c in chunks):
-        raise ValueError("Missing vector evidence")
+    if not chunks:
+        raise ValueError("Empty publication")
     async with session.begin():
         approved = await _approval(session, lease)
+        if not approved.evidence_only and any(
+            c.embedding is None or not any(array("f", c.embedding)) for c in chunks
+        ):
+            raise ValueError("Missing vector evidence")
         if approved.source != source:
             raise LeaseLost
         if not await session.scalar(
             text(f"""
             SELECT true FROM public.ingestion_jobs WHERE {_FENCE}
-            AND batches>0 FOR UPDATE
+            AND (batches=0)=:restricted FOR UPDATE
         """),
-            lease.params(),
+            lease.params() | {"restricted": approved.evidence_only},
         ):
             raise LeaseLost
         document = Document(
@@ -158,6 +165,7 @@ async def publish(
             owner_id=lease.owner,
             principal_id=lease.principal_id,
             publication_job_id=lease.id,
+            evidence_only=approved.evidence_only,
             status="ready",
         )
         await Repository(session).insert_document(document, chunks)

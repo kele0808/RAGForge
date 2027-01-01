@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import BigInteger, cast, column, func, select, true
+from sqlalchemy import BigInteger, cast, column, func, select, text, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -73,7 +73,7 @@ async def lookup_policy(
             & (Chunk.id == cast(proof.c.value["id"].astext, PGUUID)),
         )
         .where(
-            visible_clause(owner, session),
+            visible_clause(owner, session, policy_lookup=True),
             digest == proof.c.value["digest"].astext,
             proof.c.value.contains(
                 func.jsonb_build_object(
@@ -96,7 +96,10 @@ async def lookup_policy(
         stmt = stmt.where(
             count == expected, Chunk.chunk_index == proof.c.ordinality - 1
         )
-    rows = (await session.execute(stmt)).all()
+    # Scope the additional RLS permission to this read transaction only.
+    async with session.begin():
+        await session.execute(text("SET LOCAL rag.evidence_access = 'lookup'"))
+        rows = (await session.execute(stmt)).all()
     if not rows or len(rows) != rows[0].required:
         return None
     first = rows[0]

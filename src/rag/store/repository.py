@@ -19,7 +19,7 @@ class NewChunk:
 
     content: str
     chunk_index: int
-    embedding: list[float]
+    embedding: list[float] | None
     page: int | None = None
     parent_index: int | None = None
     section_start: int | None = None
@@ -45,6 +45,10 @@ class Repository:
     async def insert_document(self, doc: Document, chunks: list[NewChunk]) -> None:
         """Flush a document and its chunks under the caller's transaction."""
         for c in chunks:
+            if doc.evidence_only and c.embedding is None:
+                continue
+            if c.embedding is None or doc.evidence_only:
+                raise ValueError("Embedding does not match document purpose")
             if len(c.embedding) != settings.embedding_dim:
                 raise ValueError(
                     f"embedding dim mismatch, got {len(c.embedding)}, expected {settings.embedding_dim}"
@@ -64,7 +68,9 @@ class Repository:
                     section_start=c.section_start,
                     split_version=c.split_version,
                     embedding=c.embedding,
-                    tsv=func.to_tsvector("simple", c.content),
+                    tsv=None
+                    if doc.evidence_only
+                    else func.to_tsvector("simple", c.content),
                 )
                 for c in chunks
             ]

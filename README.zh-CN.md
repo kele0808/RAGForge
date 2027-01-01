@@ -247,3 +247,5 @@ SEMANTIC_CHUNKING=true uv run --locked python scripts/evaluate_context.py
 [配送排除查证](docs/spec/29-shipping-catalog.md)要求部署方登记范围和目的地。独立接口核验整份已签发目录后返回禁运条目。
 
 [财务查证](docs/spec/30-financial-evidence.md)只定位披露原文、金额和单位，不开放计算。
+
+[仅查证登记](docs/spec/31-evidence-only.md)跳过模型调用，普通检索不能读取这份副本。升级至 0018 时需更新工作进程授权。

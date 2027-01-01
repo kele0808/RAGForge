@@ -142,7 +142,7 @@ def _runtime_login(*, worker: bool, reviewed: bool = False, publisher: bool = Fa
             )
             if worker:
                 for grant in (
-                    "GRANT SELECT(id,bucket) ON public.ingestion_sources TO {}",
+                    "GRANT SELECT(id,bucket,evidence_only) ON public.ingestion_sources TO {}",
                     "GRANT SELECT,UPDATE(state,attempt,lease_until,batches,document_id) ON public.ingestion_jobs TO {}",
                     "GRANT EXECUTE ON FUNCTION public.reviewed_source(uuid,uuid,text) TO {}",
                 ):
@@ -171,17 +171,18 @@ async def register_source(db_session, monkeypatch):
 
     monkeypatch.setattr(settings, "ingestion_bucket", "approved-archive")
 
-    async def register(actor, content="approved"):
+    async def register(actor, content="approved", *, evidence_only=False):
         registration = uuid4()
         await db_session.execute(
             text("""
-          INSERT INTO ingestion_sources(id,principal_id,bucket,object_key,version_id,source,raw_digest,review_digest,expires_at)
-          VALUES (:id,:actor,'approved-archive','private/file.md','v1','file.md',:raw,:review,clock_timestamp()+interval '1 hour')
+          INSERT INTO ingestion_sources(id,principal_id,bucket,object_key,version_id,source,raw_digest,review_digest,evidence_only,expires_at)
+          VALUES (:id,:actor,'approved-archive','private/file.md','v1','file.md',:raw,:review,:restricted,clock_timestamp()+interval '1 hour')
         """),
             {
                 "id": registration,
                 "actor": actor,
                 "raw": sha256(content.encode()).hexdigest(),
+                "restricted": evidence_only,
                 "review": review_digest(
                     "file.md", content.encode(), [Section(content)]
                 ),

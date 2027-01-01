@@ -17,6 +17,7 @@ class Document(Base):
         UniqueConstraint("owner_id", "upload_key", name="uq_documents_owner_upload"),
     )
     # The deferred composite FK is managed by Alembic with the SQL-only job table.
+    evidence_only: Mapped[bool] = mapped_column(default=False, server_default="false")
     publication_job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     upload_key: Mapped[str | None] = mapped_column(String(64))
     upload_fingerprint: Mapped[str | None] = mapped_column(String(64))
