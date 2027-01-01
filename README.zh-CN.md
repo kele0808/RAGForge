@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文**
 
+[受控入库与权限升级](docs/spec/26-reviewed-ingestion.md) · [异步任务部署](docs/spec/25-ingestion-jobs.md)
+
 [目录职责、导入路径迁移与质量检查](docs/spec/22-package-boundaries.md)
 
 **用 PostgreSQL 对 Markdown、文字版 PDF 和 DOCX 做混合检索。** RAGForge 将正文和向量存进同一个数据库，分别用 PostgreSQL 全文检索和 pgvector 查找候选片段，再用倒数排名融合（RRF）合并结果。
@@ -136,7 +138,10 @@ uv run --locked uvicorn rag.main:app --host 127.0.0.1 --port 9000 --no-proxy-hea
 
 | 路径 | 调用方式 |
 | --- | --- |
-| POST /documents | multipart 仅一个 file，支持 UTF-8 Markdown、文字版 PDF 和 DOCX，必须提供 Idempotency-Key。返回 201、文档 ID、状态和片段数。 |
+| POST /ingestion-jobs | 提交 registration_id 与 Idempotency-Key，返回 202。审核登记绑定所有者、原件版本与解析摘要。 |
+| GET /ingestion-jobs/{job_id} | 所有者读取任务状态与成功发布的文档编号。 |
+| DELETE /ingestion-jobs/{job_id} | 所有者取消排队或执行中的任务。 |
+| POST /documents | 仅同步或混合模式可用。仅审批模式返回 403 review_required。 multipart 仅一个 file，支持 UTF-8 Markdown、文字版 PDF 和 DOCX，必须提供 Idempotency-Key。返回 201、文档 ID、状态和片段数。 |
 | DELETE /documents/{id} | 所有者软删成功返回 204。不存在、已删或其他所有者均返回 404。 |
 | POST /retrieve | `{"query":"病假","top_k":8}` 返回 hits。 |
 | POST /chat | `{"question":"病假需要证明吗？","history":[]}` 返回有状态的引用答案。 |
@@ -149,6 +154,8 @@ uv run --locked uvicorn rag.main:app --host 127.0.0.1 --port 9000 --no-proxy-hea
 [服务契约](docs/spec/10-api.md) · [上传重试设计](docs/research/private-http-api.md) · [端到端测试](tests/api/test_lifecycle.py)
 
 ## 文档解析与引用
+
+配置 INGESTION_BUCKET 后默认只接受审核登记号。生产建议固定 INGESTION_MODE=reviewed 并撤销 API 对文档和切片的 INSERT 权限，缺桶即拒绝启动。工作进程需要独立登录。仅在已评审的过渡期设置 mixed，允许未逐份审批的同步上传。见[切换步骤](docs/spec/26-reviewed-ingestion.md)。
 
 [离线资料核验](docs/spec/21-document-review.md) 复用上传解析器。在受控目录中执行 `python -m rag.ingest.inspection source.pdf --out review.json`，核对全文与原件后改用 `--verify review.json` 再次验证。报告含敏感正文，核验通过不授予上传权限。
 

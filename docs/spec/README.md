@@ -64,6 +64,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 23 | [23-filtered-retrieval.md](./23-filtered-retrieval.md) | 授权过滤后的向量扫描与脱敏诊断 |
 | 24 | [24-model-usage.md](./24-model-usage.md) | 按用途记录模型用量与估算费用 |
 | 25 | [25-ingestion-jobs.md](./25-ingestion-jobs.md) | 独立审批、异步任务与接管 |
+| 26 | [26-reviewed-ingestion.md](./26-reviewed-ingestion.md) | 默认关闭受控部署的同步入口 |
 
 ## 依赖方向
 

@@ -1,5 +1,6 @@
 """Manage process-wide resources independently of per-request dependencies."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 
@@ -20,6 +21,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         stack.push_async_callback(engine.dispose)
         if settings.ingestion_bucket:
             await check_ingestion_role(engine, worker=False)
+            if settings.ingestion_mode == "mixed":
+                logging.getLogger(__name__).warning(
+                    "Mixed ingestion enabled: synchronous uploads bypass individual approval"
+                )
         elif settings.department_sharing_enabled:
             await check_runtime_role(engine)
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)

@@ -86,7 +86,12 @@ def worker_url(_migrated_test_db):
     yield from _runtime_login(worker=True)
 
 
-def _runtime_login(*, worker: bool):
+@pytest.fixture(scope="session")
+def reviewed_url(_migrated_test_db):
+    yield from _runtime_login(worker=False, reviewed=True)
+
+
+def _runtime_login(*, worker: bool, reviewed: bool = False):
     """Exercise the actual runtime privileges on disposable logins."""
     import secrets
 
@@ -105,7 +110,9 @@ def _runtime_login(*, worker: bool):
         try:
             conn.execute(
                 sql.SQL(
-                    "GRANT SELECT, INSERT ON public.documents, public.chunks TO {}"
+                    "GRANT SELECT ON public.documents, public.chunks TO {}"
+                    if reviewed
+                    else "GRANT SELECT, INSERT ON public.documents, public.chunks TO {}"
                 ).format(role)
             )
             conn.execute(

@@ -6,7 +6,12 @@ import pytest
 
 from rag.config import settings
 
-pytestmark = pytest.mark.usefixtures("directory")
+
+@pytest.fixture(autouse=True)
+def reviewed_deployment(directory, reviewed_url, monkeypatch):
+    """Exercise the real startup check before the first HTTP request."""
+    monkeypatch.setattr(settings, "database_url", reviewed_url)
+    monkeypatch.setattr(settings, "ingestion_bucket", "approved-archive")
 
 
 async def test_jobs_disabled_without_storage(documents, monkeypatch):
@@ -172,6 +177,9 @@ async def test_worker_publication(
     if scenario in ("wrong_version", "tampered", "parser_change"):
         model.embeddings.create.assert_not_called()
     if scenario == "success":
+        model.embeddings.create.side_effect = original
+        response = await http.post("/retrieve", json={"query": "approved"})
+        assert response.json()["hits"][0]["document_id"] == receipt["document_id"]
         assert (
             await http.delete("/documents/" + receipt["document_id"])
         ).status_code == 204
@@ -189,12 +197,12 @@ async def worker_engine(worker_url):
         await engine.dispose()
 
 
-async def test_separate_queue_privileges(worker_engine, runtime_url):
+async def test_separate_queue_privileges(worker_engine, reviewed_url):
     from sqlalchemy.ext.asyncio import create_async_engine
 
     from rag.store.row_security import check_ingestion_role
 
-    api = create_async_engine(runtime_url)
+    api = create_async_engine(reviewed_url)
     try:
         await check_ingestion_role(api, worker=False)
         await check_ingestion_role(worker_engine, worker=True)
@@ -239,7 +247,7 @@ async def test_worker_cleanup_failure_has_no_private_context(
     assert "private-object" not in caplog.text
 
 
-async def test_noninherited_worker_membership_is_unsafe(runtime_url, worker_url):
+async def test_noninherited_worker_membership_is_unsafe(reviewed_url, worker_url):
     import psycopg
     from psycopg import sql
     from sqlalchemy.engine import make_url
@@ -248,8 +256,8 @@ async def test_noninherited_worker_membership_is_unsafe(runtime_url, worker_url)
     from rag.store.row_security import check_ingestion_role
 
     worker = sql.Identifier(make_url(worker_url).username)
-    api = sql.Identifier(make_url(runtime_url).username)
-    engine = create_async_engine(runtime_url)
+    api = sql.Identifier(make_url(reviewed_url).username)
+    engine = create_async_engine(reviewed_url)
     with psycopg.connect(
         "postgresql://rag:rag@localhost:5432/ragforge_test", autocommit=True
     ) as admin:

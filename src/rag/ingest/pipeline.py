@@ -5,6 +5,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from rag.config import settings
 from rag.ingest.formats import DocumentTooLarge, InvalidDocument, Section
 from rag.ingest.hierarchy import Piece, plan_chunks
 from rag.ingest.parser import MARKDOWN, load_file, parse_upload
@@ -12,6 +13,15 @@ from rag.providers.embeddings import Embedder
 from rag.store.directory import verify_writer
 from rag.store.repository import NewChunk, Repository
 from rag.store.uploads import UploadResult, reserve_upload
+
+
+class ReviewRequired(PermissionError):
+    """Synchronous ingestion cannot establish an approved object version."""
+
+
+def _require_sync_ingestion() -> None:
+    if settings.reviewed_only:
+        raise ReviewRequired
 
 
 class IngestPipeline:
@@ -33,6 +43,7 @@ class IngestPipeline:
 
     async def ingest_file(self, path: str, *, owner_id: str) -> uuid.UUID:
         """Read a trusted local path and share the HTTP extraction contract."""
+        _require_sync_ingestion()
         _, raw = await asyncio.to_thread(load_file, path)
         source = Path(path).name
         sections = await parse_upload(source, raw)
@@ -46,6 +57,7 @@ class IngestPipeline:
         self, raw: bytes, *, source: str, owner_id: str, key: str
     ) -> UploadResult:
         """Process the in-memory file without interpreting its name as a path."""
+        _require_sync_ingestion()
         async with self.repo.session.begin():
             reserved = await reserve_upload(
                 self.repo.session, owner_id=owner_id, source=source, key=key, raw=raw

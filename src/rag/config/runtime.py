@@ -1,7 +1,14 @@
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, IPvAnyNetwork, PositiveInt
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    IPvAnyNetwork,
+    PositiveInt,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 EmbeddingPurpose = Literal["document_embedding", "query_embedding", "evaluation"]
@@ -31,11 +38,16 @@ class Settings(BaseSettings):
     embedding_dim: int = 1536
     database_url: str = "postgresql+asyncpg://rag:rag@localhost:5432/ragforge"
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", extra="ignore", hide_input_in_errors=True
+    )
     chat_model: str = "gpt-4o-mini"
 
     department_sharing_enabled: bool = False
-    ingestion_bucket: str = ""
+    ingestion_bucket: str = Field(
+        default="", pattern=r"^(?:[a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$"
+    )
+    ingestion_mode: Literal["auto", "reviewed", "mixed"] = "auto"
     han_bigram_enabled: bool = False
     vector_scan_timeout_ms: int = Field(default=0, ge=0, le=30000)
     vector_exact_limit: int = Field(default=0, ge=0, le=4096)
@@ -62,6 +74,19 @@ class Settings(BaseSettings):
     trusted_gateways: list[IPvAnyNetwork] = Field(default_factory=list)
     api_requests_per_minute: PositiveInt = 60
     api_timeout_seconds: float = Field(default=45.0, gt=0, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def validate_ingestion(self) -> Self:
+        if self.ingestion_mode != "auto" and not self.ingestion_bucket:
+            raise ValueError("Explicit ingestion modes require INGESTION_BUCKET")
+        return self
+
+    @property
+    def reviewed_only(self) -> bool:
+        """Pin reviewed in deployments where losing the bucket must stop startup."""
+        return self.ingestion_mode == "reviewed" or (
+            bool(self.ingestion_bucket) and self.ingestion_mode != "mixed"
+        )
 
 
 settings = Settings()

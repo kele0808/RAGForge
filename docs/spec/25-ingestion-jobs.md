@@ -1,6 +1,6 @@
 # Step 25 可恢复的异步入库
 
-依据[任务恢复](../architecture-decisions/16-ingestion-recovery.md)和[索引生命周期](../research/index-lifecycle.md)。保留 POST /documents 的同步契约。当前同步入口没有逐份审批，要求全量审批的部署须在网关禁用同步上传，异步任务单独使用幂等键空间。禁止在 API、队列和日志中保存原件。
+依据[任务恢复](../architecture-decisions/16-ingestion-recovery.md)和[索引生命周期](../research/index-lifecycle.md)。保留 POST /documents 的同步契约。同步入口是否开放由 [Step 26](26-reviewed-ingestion.md) 决定，异步任务单独使用幂等键空间。禁止在 API、队列和日志中保存原件。
 
 ## 计划和验收
 
@@ -15,7 +15,7 @@
 
 ## 部署与最小授权
 
-先用表主执行 `alembic upgrade head` 至 0015。API、工作进程、审核人分别使用独立登录与私有网络。API 沿用 [Step 20](20-row-security.md) 的 rag_api 授权，再执行下列授权。审核人应使用具名账号，凭证由部署系统提供。启用前逐一核验实际权限，禁止非继承的隐藏角色成员关系。
+先用表主执行 `alembic upgrade head` 至 0015。API、工作进程、审核人分别使用独立登录与私有网络。API 沿用 [Step 20](20-row-security.md) 的 rag_api 授权。仅审批模式必须去掉 documents 和 chunks 的 INSERT，另执行下列授权。审核人应使用具名账号，凭证由部署系统提供。启用前逐一核验实际权限，禁止非继承的隐藏角色成员关系。
 
 ```sql
 GRANT EXECUTE ON FUNCTION public.accept_ingestion(uuid,text,text),
@@ -62,4 +62,4 @@ POST /ingestion-jobs 要求单一 Idempotency-Key，JSON 仅含 registration_id�
 | uncertain | 已预留至少一个模型批次但未确认发布。禁止自动重试，先按供应商账单核查。分片和语义切分共用最多 16 个批次，每批最多 64 个输入。没有金额预占或跨系统恰好一次计费保证 |
 | ready / withdrawn | 成功凭据与文档及片段原子提交。删除后不重复发布。原件、备份和审批记录的保留清理由各自管理方负责 |
 
-停用时先从网关阻止新受理，保留状态与取消，排空或处置在途任务后停工作进程，再清空桶配置并重启 API。保留表与凭据。非空表禁止降级删除。首次接入先使用隔离桶、小流量及独立审核记录，验证角色、费用、撤销和告警，再进行容量验收。
+停用时先从网关阻止新受理，保留状态与取消，排空或处置在途任务后停工作进程，在网关封锁同步与异步上传后再按 [Step 26](26-reviewed-ingestion.md) 调整配置。保留表与凭据。非空表禁止降级删除。首次接入先使用隔离桶、小流量及独立审核记录，验证角色、费用、撤销和告警，再进行容量验收。

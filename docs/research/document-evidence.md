@@ -45,3 +45,7 @@ RAGFlow DeepDoc 的版面模型可提供更细定位，但引入第二套提取�
 本期复用生产路径，人工比对原件，代价是需要安全的审核环境和逐页人力。
 本地试验覆盖 PDF 第二页中文、DOCX 表格顺序、扫描页失败和不可见方向控制符。
 未测自动识别隐藏文字的准确率。人工核验材料与在线执行审批仍需分别验收。
+
+## 受控入库如何防止绕开审核
+
+[Step 26](../spec/26-reviewed-ingestion.md) 把审核要求放到网关后、正文读取前，再限制同步管线和 API 账号。借鉴 [PostgreSQL 权限检查函数](https://www.postgresql.org/docs/16/functions-info.html#FUNCTIONS-INFO-ACCESS-TABLE)，使用 has_any_column_privilege 核对任意列的写权。只撤销表级 INSERT 可能留下单列授权。相比只给上传页面增加审核按钮，这个边界覆盖旧客户端与直接管线调用。代价是部署需分离写入身份，混合模式仍需网关管控。解析器和审核人仍可能漏掉隐藏内容，审核凭据不证明业务结论正确。

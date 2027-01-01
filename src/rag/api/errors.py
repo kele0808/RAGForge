@@ -19,6 +19,7 @@ from rag.ingest.formats import (
     OCRRequired,
 )
 from rag.ingest.parser import ParserBusy
+from rag.ingest.pipeline import ReviewRequired
 from rag.providers.egress import EgressDenied
 from rag.providers.embeddings import InvalidEmbeddingError
 from rag.store.directory import InactivePrincipal
@@ -39,6 +40,7 @@ def problem(status: int, code: str, request_id: str, **headers: str) -> JSONResp
 
 
 _ERRORS = {
+    ReviewRequired: (403, "review_required"),
     InactivePrincipal: (403, "access_denied"),
     EgressDenied: (403, "model_egress_denied"),
     RequestValidationError: (422, "invalid_request"),

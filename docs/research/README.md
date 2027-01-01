@@ -1,6 +1,6 @@
 # 研究落地与实施顺序
 
-[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 25 异步入库](../spec/25-ingestion-jobs.md)
+[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 26 受控入口](../spec/26-reviewed-ingestion.md)
 
 题号对应业务问题，覆盖表示已评估，不能说明功能全部可用。状态只描述证据列中的交付范围。每次改动先找相关行，复核研究结论、适用条件、对照实现和未解决风险。评审时同步更新代码、测试、限制与下一步。模型、授权、数据分布或费用变化也触发重评。
 
@@ -29,7 +29,7 @@
 | [过滤与证据](filtered-evidence.md) | 部分落地 | 9,16,20,25,27 | [扫描](../../src/rag/retrieve/scanning.py) · [回归](../../tests/retrieve/test_filtered_scan.py) · [对照](../../src/rag/eval/filtered_neighbors.py) ·  [扫描与必要证据](../architecture-decisions/12-evidence-sufficiency.md) | 可选迭代与精确探测已接入，待真实分布压测。否定与客户模板需受控属性 |
 | [查询编排](query-orchestration.md) | 待实施 | 8,14,20,26,30,33 | [路由](../architecture-decisions/13-query-routing.md) · [计算与汇总](../architecture-decisions/14-computation-and-coverage.md) · [多源](../architecture-decisions/15-source-orchestration.md) | 可信全集支持排除和穷举后再开放。计算需公式与引文，实时源需时限和读取授权 |
 | [索引生命周期](index-lifecycle.md) | 部分落地 | 3,17,31 | [任务](../../src/rag/store/jobs.py) · [接管验证](../../tests/store/test_job_leases.py) ·  [作业恢复](../architecture-decisions/16-ingestion-recovery.md) · [分代迁移](../architecture-decisions/17-index-generations.md) | 已支持受控异步任务。换模前落实分代接管、增量捕获、删除对账及回退检查 |
-| [复杂文档](document-evidence.md) | 部分落地 | 1,23,32 | [异步工作进程](../../src/rag/ingest/job_worker.py) · [审批回归](../../tests/api/test_ingestion_jobs.py) · [核验材料](../spec/21-document-review.md) · [摘要](../../src/rag/ingest/review.py) · [核验回归](../../tests/ingest/test_review_material.py) · [Step 17](../spec/17-model-egress.md) · [用途检查](../../src/rag/providers/egress.py) · [外发回归](../../tests/api/test_document_formats.py) · [版面](../architecture-decisions/18-document-evidence.md) · [视觉](../architecture-decisions/19-visual-retrieval.md) · [审核](../architecture-decisions/20-untrusted-content.md) | 已有上传出域开关和离线核验，异步入库逐份审批已接入，历史资料未补审。图表场景先证明位置与单位可回读，再评估视觉成本 |
+| [复杂文档](document-evidence.md) | 部分落地 | 1,23,32 | [入库策略](../spec/26-reviewed-ingestion.md) · [入口验证](../../tests/api/test_reviewed_ingestion.py) · [异步工作进程](../../src/rag/ingest/job_worker.py) · [审批回归](../../tests/api/test_ingestion_jobs.py) · [核验材料](../spec/21-document-review.md) · [摘要](../../src/rag/ingest/review.py) · [核验回归](../../tests/ingest/test_review_material.py) · [Step 17](../spec/17-model-egress.md) · [用途检查](../../src/rag/providers/egress.py) · [外发回归](../../tests/api/test_document_formats.py) · [版面](../architecture-decisions/18-document-evidence.md) · [视觉](../architecture-decisions/19-visual-retrieval.md) · [审核](../architecture-decisions/20-untrusted-content.md) | 已有上传出域开关和离线核验，异步入库逐份审批已接入，历史资料未补审。图表场景先证明位置与单位可回读，再评估视觉成本 |
 | [运营治理](operating-rag.md) | 部分落地 | 6,11,13,15,21,24 | [模型用量](../../src/rag/providers/usage.py) · [费用验证](../../tests/providers/test_usage.py) · [诊断日志](../../src/rag/api/boundary.py) · [并发验证](../../tests/api/test_department_sharing.py) ·  [诊断](../architecture-decisions/21-incident-diagnosis.md) · [发布](../architecture-decisions/22-release-decisions.md) · [缓存](../architecture-decisions/23-cache-and-cost.md) | 放量前补脱敏追踪、人工裁决与费用账本。授权失效无法可靠处理时禁用答案复用 |
 
 [默认检查](../../tests/architecture/test_research_coverage.py)验证目录覆盖、题号、文件链接和交付证据是否齐全。它不能判断证据是否充分。评审仍需逐项检查实现与研究结论是否一致。新增研究应注明日期、可核查版本、收益、代价与不采用条件，区分已有观测和假设。

@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect, Request
+from starlette.routing import get_route_path
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from rag.api.errors import problem
@@ -117,10 +118,21 @@ class GatewayBoundary:
                 if denied:
                     await denied(scope, receive, respond)
                     return
+                # Match Starlette's mounted path before buffering even a single byte.
+                path = get_route_path(scope)
+                if (
+                    settings.reviewed_only
+                    and scope["method"] == "POST"
+                    and path.rstrip("/") == "/documents"
+                ):
+                    await problem(403, "review_required", request_id)(
+                        scope, receive, respond
+                    )
+                    return
                 limit = (
                     max(settings.max_upload_bytes, settings.max_binary_upload_bytes)
                     + 16384
-                    if scope["path"] == "/documents"
+                    if path == "/documents"
                     and request.headers.get("content-type", "")
                     .lower()
                     .startswith("multipart/form-data")

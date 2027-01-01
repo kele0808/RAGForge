@@ -5,6 +5,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.orm import Session, SessionTransaction
 
+from rag.config import settings
 from rag.store.directory import InactivePrincipal, principal_id
 
 DEPARTMENT_READER = "department_reader"
@@ -77,15 +78,20 @@ async def check_runtime_role(engine: AsyncEngine, *, worker: bool = False) -> No
                   AND NOT has_table_privilege(c.oid, 'DELETE,TRUNCATE')
                   AND NOT has_any_column_privilege(c.oid, 'UPDATE')
                   AND has_table_privilege(c.oid, 'SELECT')
-                  AND has_table_privilege(c.oid, 'INSERT')
+                  AND CASE WHEN :reviewed
+                    THEN NOT has_any_column_privilege(c.oid,'INSERT')
+                    ELSE has_table_privilege(c.oid,'INSERT')
+                  END
               )
             FROM pg_catalog.pg_class c
             WHERE c.oid IN ('public.documents'::regclass,'public.chunks'::regclass)
         """),
-            {"worker": worker},
+            {"worker": worker, "reviewed": settings.reviewed_only and not worker},
         )
     if not safe:
-        raise RuntimeError("API database role does not enforce row security")
+        raise RuntimeError(
+            "API database role does not enforce row security or ingestion policy"
+        )
 
 
 async def check_ingestion_role(engine: AsyncEngine, *, worker: bool) -> None:

@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[Reviewed-only deployments and upgrade permissions](docs/spec/26-reviewed-ingestion.md)
+
 [Reviewed ingestion jobs and worker deployment](docs/spec/25-ingestion-jobs.md)
 
 [Filtered vector retrieval and diagnostics](docs/spec/23-filtered-retrieval.md)
@@ -142,7 +144,10 @@ uv run --locked uvicorn rag.main:app --host 127.0.0.1 --port 9000 --no-proxy-hea
 
 | Route | Usage |
 | --- | --- |
-| POST /documents | One UTF-8 Markdown, text PDF or DOCX file in the multipart field file. Supply Idempotency-Key. Returns 201 with document ID, status and chunk count. |
+| POST /ingestion-jobs | Submit registration_id with Idempotency-Key. Returns 202 for a reviewed object version. |
+| GET /ingestion-jobs/{job_id} | Owner-only status and published document ID. |
+| DELETE /ingestion-jobs/{job_id} | Cancel an owned queued or running job. |
+| POST /documents | Reviewed-only mode returns 403 review_required. Otherwise, One UTF-8 Markdown, text PDF or DOCX file in the multipart field file. Supply Idempotency-Key. Returns 201 with document ID, status and chunk count. |
 | DELETE /documents/{id} | Owner-only soft deletion returns 204. Absent, deleted and foreign documents return 404. |
 | POST /retrieve | `{"query":"policy","top_k":8}` returns hits. |
 | POST /chat | `{"question":"What is the policy?","history":[]}` returns text, citations and status. |
@@ -155,6 +160,8 @@ The private schema is available at `/openapi.json`. Errors contain code and requ
 [API contract](docs/spec/10-api.md) · [Upload retries](docs/research/private-http-api.md) · [Integration tests](tests/api/test_lifecycle.py)
 
 ## Document parsing and provenance
+
+Setting INGESTION_BUCKET defaults to reviewed jobs only. Pin INGESTION_MODE=reviewed to fail startup if the bucket is missing. Revoke document and chunk INSERT from the API and use a separate worker login. Explicit mixed mode allows unreviewed synchronous uploads during migration. See [cutover instructions](docs/spec/26-reviewed-ingestion.md).
 
 [Offline document inspection](docs/spec/21-document-review.md) uses the upload parser. Run `python -m rag.ingest.inspection source.pdf --out review.json` in a private directory. Compare the full text with the original, then run the same command with `--verify review.json` in place of `--out review.json`. The report contains sensitive text. Verification does not authorize uploads.
 
