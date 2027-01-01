@@ -13,8 +13,10 @@ from rag.api.dependencies import get_session
 from rag.api.errors import Problem
 from rag.config import settings
 from rag.retrieve.acl import bind_read_scope
+from rag.retrieve.financial import FinancialEvidence, locate_disclosures
+from rag.retrieve.manifest import PRODUCT
 from rag.retrieve.policy import PolicyEvidence, lookup_policy
-from rag.retrieve.shipping import MAX_PRODUCTS, PRODUCT, ShippingResult, prohibitions
+from rag.retrieve.shipping import MAX_PRODUCTS, ShippingResult, prohibitions
 
 
 async def require_policy_service() -> None:
@@ -108,6 +110,34 @@ async def shipping_prohibitions(
         raise HTTPException(404)
     policy = await _resolve(request, session, data, None, whole_document=True)
     result = prohibitions(policy, data.destination, set(data.exclude))
+    if result is None:
+        raise HTTPException(404)
+    return result
+
+
+FiscalYear = Annotated[int, Field(strict=True, ge=1000, le=9999)]
+
+
+class FinancialQuery(PolicyQuery):
+    product_id: str = Field(pattern=rf"^{PRODUCT}$")
+    fiscal_years: tuple[FiscalYear, FiscalYear]
+
+    @field_validator("fiscal_years")
+    @classmethod
+    def chronological(cls, years: tuple[int, int]) -> tuple[int, int]:
+        if years[0] >= years[1]:
+            raise ValueError("Expected two ascending fiscal years")
+        return years
+
+
+@router.post("/financial-evidence")
+async def financial_evidence(
+    request: Request, session: Session, data: FinancialQuery
+) -> FinancialEvidence:
+    if data.scope_id not in settings.financial_disclosure_scopes:
+        raise HTTPException(404)
+    policy = await _resolve(request, session, data, None, whole_document=True)
+    result = locate_disclosures(policy, data.product_id, data.fiscal_years)
     if result is None:
         raise HTTPException(404)
     return result

@@ -245,3 +245,5 @@ SEMANTIC_CHUNKING=true uv run --locked python scripts/evaluate_context.py
 [制度查证](docs/spec/28-policy-evidence.md)仅审批部署可显式开启。办理使用 /policies/lookup，提供范围和业务日。审计使用 /policies/replay，另需批次及回放权限。普通聊天不判断制度效力。
 
 [配送排除查证](docs/spec/29-shipping-catalog.md)要求部署方登记范围和目的地。独立接口核验整份已签发目录后返回禁运条目。
+
+[财务查证](docs/spec/30-financial-evidence.md)只定位披露原文、金额和单位，不开放计算。

@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     )
     ingestion_mode: Literal["auto", "reviewed", "mixed"] = "auto"
     policy_lookup_enabled: bool = False
+    financial_disclosure_scopes: frozenset[UUID] = frozenset()
     shipping_catalog_scopes: dict[
         UUID, Annotated[str, Field(pattern=r"^[A-Z]{2}$")]
     ] = Field(default_factory=dict)
@@ -84,6 +85,14 @@ class Settings(BaseSettings):
     def validate_ingestion(self) -> Self:
         if self.ingestion_mode != "auto" and not self.ingestion_bucket:
             raise ValueError("Explicit ingestion modes require INGESTION_BUCKET")
+        return self
+
+    @model_validator(mode="after")
+    def validate_manifest_scopes(self) -> Self:
+        if not self.financial_disclosure_scopes.isdisjoint(
+            self.shipping_catalog_scopes
+        ):
+            raise ValueError("Finance and shipping require distinct scopes")
         return self
 
     @property
