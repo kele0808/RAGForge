@@ -249,3 +249,5 @@ The [research tracker](docs/research/README.md) links 33 business questions to c
 [Financial evidence](docs/spec/30-financial-evidence.md) returns exact disclosure quotes and input offsets only. Calculations are disabled.
 
 [Evidence-only registration](docs/spec/31-evidence-only.md) skips model calls and excludes the registered copy from ordinary retrieval. Migration 0018 requires updated worker grants.
+
+[Queue health](docs/spec/32-queue-health.md) reports the two ingestion backlogs separately through a private read-only CLI.

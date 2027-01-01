@@ -70,6 +70,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 29 | [29-shipping-catalog.md](./29-shipping-catalog.md) | 受控目录与显式排除 |
 | 30 | [30-financial-evidence.md](./30-financial-evidence.md) | 财务披露原文与输入位置 |
 | 31 | [31-evidence-only.md](./31-evidence-only.md) | 仅查证登记与模型隔离 |
+| 32 | [32-queue-health.md](./32-queue-health.md) | 分用途入库队列观测 |
 
 ## 依赖方向
 

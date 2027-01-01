@@ -98,7 +98,18 @@ def publisher_url(_migrated_test_db):
     yield from _runtime_login(worker=False, publisher=True)
 
 
-def _runtime_login(*, worker: bool, reviewed: bool = False, publisher: bool = False):
+@pytest.fixture(scope="session")
+def monitor_url(_migrated_test_db):
+    yield from _runtime_login(worker=False, monitor=True)
+
+
+def _runtime_login(
+    *,
+    worker: bool,
+    reviewed: bool = False,
+    publisher: bool = False,
+    monitor: bool = False,
+):
     """Exercise the actual runtime privileges on disposable logins."""
     import secrets
 
@@ -115,6 +126,19 @@ def _runtime_login(*, worker: bool, reviewed: bool = False, publisher: bool = Fa
             )
         )
         try:
+            if monitor:
+                conn.execute(
+                    sql.SQL(
+                        "GRANT SELECT(id,bucket,evidence_only) ON public.ingestion_sources TO {}"
+                    ).format(role)
+                )
+                conn.execute(
+                    sql.SQL(
+                        "GRANT SELECT(registration_id,state,created_at,batches,lease_until) ON public.ingestion_jobs TO {}"
+                    ).format(role)
+                )
+                yield _TEST_DB_URL.replace("rag:rag@", f"{name}:{password}@")
+                return
             if publisher:
                 conn.execute(
                     sql.SQL(
