@@ -1,5 +1,7 @@
 # 上传重试、工作进程接管与删除如何共存
 
+[Step 25](../spec/25-ingestion-jobs.md) 已实现独立审批与受控异步入口，下面的现状按原设计日期保留。
+
 [决策索引](README.md) · [索引换代](17-index-generations.md) · [外部实现依据](../research/index-lifecycle.md)
 
 **现状与范围**　按 [f69dcfa](https://github.com/kele0808/RAGForge/tree/f69dcfab06c21f2f14f239e9700b253ce2c2625b) 核对。以下是面向增量同步和迁移作业的设计。现有 [HTTP 契约](../spec/10-api.md)继续同步返回，成功 201 才表示已入库。没有开启原件持久化、任务队列或新的上传入口。

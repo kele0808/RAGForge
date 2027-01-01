@@ -63,6 +63,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 22 | [22-package-boundaries.md](./22-package-boundaries.md) | 目录职责、依赖边界与自动检查 |
 | 23 | [23-filtered-retrieval.md](./23-filtered-retrieval.md) | 授权过滤后的向量扫描与脱敏诊断 |
 | 24 | [24-model-usage.md](./24-model-usage.md) | 按用途记录模型用量与估算费用 |
+| 25 | [25-ingestion-jobs.md](./25-ingestion-jobs.md) | 独立审批、异步任务与接管 |
 
 ## 依赖方向
 

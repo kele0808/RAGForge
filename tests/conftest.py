@@ -78,7 +78,16 @@ def mock_model_permissions(monkeypatch):
 
 @pytest.fixture(scope="session")
 def runtime_url(_migrated_test_db):
-    """Exercise the actual API privileges on a disposable local login."""
+    yield from _runtime_login(worker=False)
+
+
+@pytest.fixture(scope="session")
+def worker_url(_migrated_test_db):
+    yield from _runtime_login(worker=True)
+
+
+def _runtime_login(*, worker: bool):
+    """Exercise the actual runtime privileges on disposable logins."""
     import secrets
 
     import psycopg
@@ -106,11 +115,55 @@ def runtime_url(_migrated_test_db):
             )
             conn.execute(
                 sql.SQL(
-                    "GRANT EXECUTE ON FUNCTION public.department_documents(uuid), public.lock_active_principal(uuid), public.rag_actor(), public.upload_withdrawn(text[]), public.withdraw_document(uuid) TO {}"
+                    "GRANT EXECUTE ON FUNCTION public.department_documents(uuid), public.lock_active_principal(uuid), public.rag_actor() TO {}"
                 ).format(role)
             )
+            if worker:
+                for grant in (
+                    "GRANT SELECT(id,bucket) ON public.ingestion_sources TO {}",
+                    "GRANT SELECT,UPDATE(state,attempt,lease_until,batches,document_id) ON public.ingestion_jobs TO {}",
+                    "GRANT EXECUTE ON FUNCTION public.reviewed_source(uuid,uuid,text) TO {}",
+                ):
+                    conn.execute(sql.SQL(grant).format(role))
+            else:
+                conn.execute(
+                    sql.SQL(
+                        "GRANT EXECUTE ON FUNCTION public.upload_withdrawn(text[]), public.withdraw_document(uuid), public.ingestion_receipt(uuid,boolean), public.accept_ingestion(uuid,text,text) TO {}"
+                    ).format(role)
+                )
             yield _TEST_DB_URL.replace("rag:rag@", f"{name}:{password}@")
         finally:
             # This generated role owns no application objects. Release its grants.
             conn.execute(sql.SQL("DROP OWNED BY {}").format(role))
             conn.execute(sql.SQL("DROP ROLE {}").format(role))
+
+
+@pytest.fixture
+async def register_source(db_session, monkeypatch):
+    from hashlib import sha256
+    from uuid import uuid4
+
+    from rag.config import settings
+    from rag.ingest.formats import Section
+    from rag.ingest.review import review_digest
+
+    monkeypatch.setattr(settings, "ingestion_bucket", "approved-archive")
+
+    async def register(actor):
+        registration = uuid4()
+        await db_session.execute(
+            text("""
+          INSERT INTO ingestion_sources(id,principal_id,bucket,object_key,version_id,source,raw_digest,review_digest,expires_at)
+          VALUES (:id,:actor,'approved-archive','private/file.md','v1','file.md',:raw,:review,clock_timestamp()+interval '1 hour')
+        """),
+            {
+                "id": registration,
+                "actor": actor,
+                "raw": sha256(b"approved").hexdigest(),
+                "review": review_digest("file.md", b"approved", [Section("approved")]),
+            },
+        )
+        await db_session.commit()
+        return registration
+
+    return register

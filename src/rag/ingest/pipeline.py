@@ -37,7 +37,9 @@ class IngestPipeline:
         source = Path(path).name
         sections = await parse_upload(source, raw)
         return await self.repo.create_document(
-            source=source, owner_id=owner_id, chunks=await self._chunks(sections)
+            source=source,
+            owner_id=owner_id,
+            chunks=await prepare_chunks(sections, self.embedder, self.chunker),
         )
 
     async def ingest_upload(
@@ -53,35 +55,41 @@ class IngestPipeline:
                 return reserved
             # Admission precedes expensive parsing. Failed workers roll back the key.
             sections = await parse_upload(source, raw)
-            chunks = await self._chunks(sections)
+            chunks = await prepare_chunks(sections, self.embedder, self.chunker)
             await verify_writer(self.repo.session, owner_id)
             await self.repo.insert_document(reserved, chunks)
             return UploadResult(reserved.id, len(chunks))
 
-    async def _chunks(self, sections: list[Section]) -> list[NewChunk]:
-        if self.chunker is None:
-            pieces = await plan_chunks(sections, self.embedder)
-        else:
-            # Custom chunkers do not promise exact offsets or hierarchy.
-            pieces = []
-            for section in sections:
-                for value in self.chunker(section.text):
-                    if value.strip():
-                        pieces.append(Piece(value, section.page))
-                        if len(pieces) > 512:
-                            raise DocumentTooLarge
-        if not pieces:
-            raise InvalidDocument("no chunks")
-        vectors = await self.embedder.embed_text([piece.content for piece in pieces])
-        return [
-            NewChunk(
-                content=piece.content,
-                chunk_index=i,
-                embedding=vector,
-                page=piece.page,
-                parent_index=piece.parent_index,
-                section_start=piece.start,
-                split_version=piece.version,
-            )
-            for i, (piece, vector) in enumerate(zip(pieces, vectors, strict=True))
-        ]
+
+async def prepare_chunks(
+    sections: list[Section],
+    embedder: Embedder,
+    chunker: Callable[[str], Sequence[str]] | None = None,
+) -> list[NewChunk]:
+    """Build the complete publication batch without acquiring a database session."""
+    if chunker is None:
+        pieces = await plan_chunks(sections, embedder)
+    else:
+        # Custom chunkers do not promise exact offsets or hierarchy.
+        pieces = []
+        for section in sections:
+            for value in chunker(section.text):
+                if value.strip():
+                    pieces.append(Piece(value, section.page))
+                    if len(pieces) > 512:
+                        raise DocumentTooLarge
+    if not pieces:
+        raise InvalidDocument("no chunks")
+    vectors = await embedder.embed_text([piece.content for piece in pieces])
+    return [
+        NewChunk(
+            content=piece.content,
+            chunk_index=i,
+            embedding=vector,
+            page=piece.page,
+            parent_index=piece.parent_index,
+            section_start=piece.start,
+            split_version=piece.version,
+        )
+        for i, (piece, vector) in enumerate(zip(pieces, vectors, strict=True))
+    ]

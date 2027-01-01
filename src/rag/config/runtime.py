@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     chat_model: str = "gpt-4o-mini"
 
     department_sharing_enabled: bool = False
+    ingestion_bucket: str = ""
     han_bigram_enabled: bool = False
     vector_scan_timeout_ms: int = Field(default=0, ge=0, le=30000)
     vector_exact_limit: int = Field(default=0, ge=0, le=4096)

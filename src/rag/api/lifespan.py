@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from rag.config import settings
 from rag.retrieve.rerank import CrossEncoderReranker
 from rag.store.database import create_runtime_engine
-from rag.store.row_security import check_runtime_role
+from rag.store.row_security import check_ingestion_role, check_runtime_role
 
 
 @asynccontextmanager
@@ -18,7 +18,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with AsyncExitStack() as stack:
         engine = create_runtime_engine(settings.database_url)
         stack.push_async_callback(engine.dispose)
-        if settings.department_sharing_enabled:
+        if settings.ingestion_bucket:
+            await check_ingestion_role(engine, worker=False)
+        elif settings.department_sharing_enabled:
             await check_runtime_role(engine)
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.reranker = CrossEncoderReranker(settings.rerank_model)

@@ -42,3 +42,9 @@
 [并发建索引](https://github.com/postgres/postgres/blob/REL_16_STABLE/doc/src/sgml/ref/create_index.sgml#L611-L656)需要额外扫描和等待，失败会留下无效索引。完全隔离的候选表可在暂停该表写入时普通建索引，再追平增量，减少并发构建开销。共享磁盘和 CPU 仍需对在线检索限压。
 
 [PostgreSQL 日常维护](https://github.com/postgres/postgres/blob/REL_16_STABLE/doc/src/sgml/maintenance.sgml#L160-L194)说明普通 VACUUM 通常使空间可重用。应用只更新 deleted_at 时，块与向量仍是活行，不能指望 VACUUM 清除它们。物理清理应分别证明各代数据、原件与派生副本已处理，备份与供应商留存遵守各自政策。
+
+## Step 25 的落地与取舍
+
+按 [S3 GetObject 接口](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html)使用显式版本和版本读取权。管理员掌握保留策略，独立审核人确认审批摘要。[工作进程](../../src/rag/ingest/job_worker.py)采用 RAGFlow 的分阶段取消检查，再在同库使用租约代次阻断旧进程提交。选择不保存原件副本，代价是版本丢失时必须重新登记。数据库队列复用现有事务边界，代价是轮询与过期任务维护负载，放量前核对领取延迟和锁等待。
+
+独立评审发现存储故障可能连续消耗任务，清理错误可能串联私有异常，数据库隐藏角色继承和单精度下溢可能破坏边界。已补故障退避、受限角色与负例验证。当前验证使用真实 PostgreSQL、模拟供应商与 S3 SDK 离线桩。未验证企业云权限、真实费用、原件保留策略或跨区域灾备。换模、索引分代与存量同步仍需独立实施。

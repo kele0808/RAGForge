@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[Reviewed ingestion jobs and worker deployment](docs/spec/25-ingestion-jobs.md)
+
 [Filtered vector retrieval and diagnostics](docs/spec/23-filtered-retrieval.md)
 
 [Package layout, import migration and quality checks](docs/spec/22-package-boundaries.md)

@@ -81,3 +81,17 @@ async def test_ingest_embed_failure_does_not_write(db_session):
         await pipe.ingest_markdown(str(SAMPLE), owner_id="kele")
     leftover = (await db_session.execute(select(Document))).scalars().all()
     assert leftover == []
+
+
+async def test_prepare_chunks_without_holding_a_repository():
+    from rag.ingest.formats import Section
+    from rag.ingest.pipeline import prepare_chunks
+
+    embedder = Embedder(
+        client=SimpleNamespace(embeddings=FakeEmbeddings()),
+        model=MODEL,
+        dim=DIM,
+        purpose="document_embedding",
+    )
+    chunks = await prepare_chunks([Section("approved", 3)], embedder)
+    assert [(c.content, c.page, c.chunk_index) for c in chunks] == [("approved", 3, 0)]

@@ -33,7 +33,7 @@ def bind_transactions(session: AsyncSession, owner: str) -> None:
         )
 
 
-async def check_runtime_role(engine: AsyncEngine) -> None:
+async def check_runtime_role(engine: AsyncEngine, *, worker: bool = False) -> None:
     """Check effective row security as well as roles the login could assume."""
     async with engine.connect() as connection:
         safe = await connection.scalar(
@@ -64,7 +64,8 @@ async def check_runtime_role(engine: AsyncEngine) -> None:
                       'public.department_documents(uuid)', 'public.withdraw_document(uuid)',
                       'public.upload_withdrawn(text[])'
                   ]) AS f(signature)
-                  WHERE NOT has_function_privilege(f.signature, 'EXECUTE')
+                  WHERE has_function_privilege(f.signature, 'EXECUTE') <>
+                    (NOT :worker OR f.signature NOT IN ('public.withdraw_document(uuid)','public.upload_withdrawn(text[])'))
               )
               AND NOT has_function_privilege(
                   'public.grant_department_read(uuid,uuid,timestamptz,timestamptz,text)', 'EXECUTE')
@@ -80,7 +81,47 @@ async def check_runtime_role(engine: AsyncEngine) -> None:
               )
             FROM pg_catalog.pg_class c
             WHERE c.oid IN ('public.documents'::regclass,'public.chunks'::regclass)
-        """)
+        """),
+            {"worker": worker},
         )
     if not safe:
         raise RuntimeError("API database role does not enforce row security")
+
+
+async def check_ingestion_role(engine: AsyncEngine, *, worker: bool) -> None:
+    """Queue workers, reviewers and HTTP logins must be separate roles."""
+    await check_runtime_role(engine, worker=worker)
+    async with engine.connect() as connection:
+        safe = await connection.scalar(
+            text("""
+            SELECT NOT EXISTS (
+                -- A non-inherited membership can conceal additional SET ROLE privileges.
+                SELECT FROM pg_catalog.pg_roles r
+                WHERE pg_has_role(current_user,r.oid,'MEMBER')
+                  AND NOT pg_has_role(current_user,r.oid,'USAGE')
+              )
+              AND NOT has_any_column_privilege('public.ingestion_sources','INSERT,UPDATE')
+              AND NOT EXISTS (
+                SELECT FROM pg_catalog.pg_attribute WHERE attrelid='public.ingestion_sources'::regclass
+                AND attnum>0 AND NOT attisdropped AND
+                  has_column_privilege(attrelid,attnum,'SELECT')<>(:worker AND attname IN ('id','bucket'))
+              )
+              AND NOT has_table_privilege('public.ingestion_sources','DELETE,TRUNCATE,TRIGGER')
+              AND NOT has_table_privilege('public.ingestion_jobs','DELETE,TRUNCATE,TRIGGER')
+              AND NOT has_any_column_privilege('public.ingestion_jobs','INSERT')
+              AND has_function_privilege('public.reviewed_source(uuid,uuid,text)','EXECUTE')=:worker
+              AND has_function_privilege('public.ingestion_receipt(uuid,boolean)','EXECUTE')<>:worker
+              AND has_function_privilege('public.accept_ingestion(uuid,text,text)','EXECUTE')<>:worker
+              AND NOT EXISTS (
+                SELECT FROM pg_catalog.pg_attribute WHERE attrelid='public.ingestion_jobs'::regclass
+                AND attnum>0 AND NOT attisdropped AND (
+                  has_column_privilege(attrelid,attnum,'SELECT')<>:worker
+                  OR has_column_privilege(attrelid,attnum,'UPDATE')<>
+                    (:worker AND attname IN ('state','attempt','lease_until','batches','document_id'))
+                )
+              )
+        """),
+            {"worker": worker},
+        )
+    if not safe:
+        raise RuntimeError("Invalid ingestion role separation")

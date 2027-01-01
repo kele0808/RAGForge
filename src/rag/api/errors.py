@@ -71,6 +71,7 @@ async def _http_error(request: Request, exc: HTTPException) -> JSONResponse:
     code = {
         400: "bad_request",
         404: "not_found",
+        409: "conflict",
         413: "payload_too_large",
         422: "invalid_request",
         503: "service_unavailable",
