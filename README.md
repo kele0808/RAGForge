@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[Publication receipts and legacy inventory](docs/spec/27-publication-visibility.md)
+
 [Reviewed-only deployments and upgrade permissions](docs/spec/26-reviewed-ingestion.md)
 
 [Reviewed ingestion jobs and worker deployment](docs/spec/25-ingestion-jobs.md)

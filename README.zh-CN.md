@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文**
 
+[存量隔离与发布凭据盘点](docs/spec/27-publication-visibility.md)
+
 [受控入库与权限升级](docs/spec/26-reviewed-ingestion.md) · [异步任务部署](docs/spec/25-ingestion-jobs.md)
 
 [目录职责、导入路径迁移与质量检查](docs/spec/22-package-boundaries.md)

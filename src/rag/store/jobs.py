@@ -157,6 +157,7 @@ async def publish(
             source=source,
             owner_id=lease.owner,
             principal_id=lease.principal_id,
+            publication_job_id=lease.id,
             status="ready",
         )
         await Repository(session).insert_document(document, chunks)

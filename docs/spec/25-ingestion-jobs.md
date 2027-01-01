@@ -15,7 +15,7 @@
 
 ## 部署与最小授权
 
-先用表主执行 `alembic upgrade head` 至 0015。API、工作进程、审核人分别使用独立登录与私有网络。API 沿用 [Step 20](20-row-security.md) 的 rag_api 授权。仅审批模式必须去掉 documents 和 chunks 的 INSERT，另执行下列授权。审核人应使用具名账号，凭证由部署系统提供。启用前逐一核验实际权限，禁止非继承的隐藏角色成员关系。
+先用表主执行 `alembic upgrade head` 至少至 0016，先按 [Step 27](27-publication-visibility.md) 停写、排空旧工作进程并盘点。API、工作进程、审核人分别使用独立登录与私有网络。API 沿用 [Step 20](20-row-security.md) 的 rag_api 授权。仅审批模式必须去掉 documents 和 chunks 的 INSERT，另执行下列授权。审核人应使用具名账号，凭证由部署系统提供。启用前逐一核验实际权限，禁止非继承的隐藏角色成员关系。
 
 ```sql
 GRANT EXECUTE ON FUNCTION public.accept_ingestion(uuid,text,text),

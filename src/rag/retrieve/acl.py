@@ -1,6 +1,6 @@
 """Document visibility shared by all SQL recall paths."""
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -36,4 +36,13 @@ def visible_clause(
     ):
         shared = select(func.public.department_documents(reader))
         permitted = permitted | Document.id.in_(shared)
+    if settings.reviewed_only:
+        if reader is None:
+            # Offline evaluation owns temporary tables. Never use a legacy
+            # owner string to retrieve from the persistent corpus in this mode.
+            permitted &= literal_column("documents.tableoid") == func.to_regclass(
+                "pg_temp.documents"
+            )
+        else:
+            permitted &= Document.publication_job_id.is_not(None)
     return permitted & (Document.status == "ready") & Document.deleted_at.is_(None)

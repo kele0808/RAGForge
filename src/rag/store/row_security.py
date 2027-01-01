@@ -2,7 +2,7 @@
 
 from sqlalchemy import event, text
 from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 from sqlalchemy.orm import Session, SessionTransaction
 
 from rag.config import settings
@@ -94,10 +94,47 @@ async def check_runtime_role(engine: AsyncEngine, *, worker: bool = False) -> No
         )
 
 
+async def check_publication_schema(connection: AsyncConnection) -> None:
+    """Fail closed on missing migration or a same-name policy with weaker rules."""
+    # Pin the deparsed expression for supported PostgreSQL 16 deployments.
+    # Compare exact whitespace too, since stripping it can change SQL literals.
+    expected = (
+        "((publication_job_id IS NOT NULL) OR ( SELECT "
+        "has_table_privilege('public.documents'::text, 'INSERT'::text) AS has_table_privilege))"
+    )
+    valid = await connection.scalar(
+        text("""
+        SELECT EXISTS (
+            SELECT FROM pg_catalog.pg_policy
+            WHERE polrelid='public.documents'::regclass AND polname='require_publication'
+              AND polcmd='r' AND NOT polpermissive AND polroles=ARRAY[0::oid]
+              AND pg_catalog.pg_get_expr(polqual,polrelid)=:predicate
+        ) AND EXISTS (
+            SELECT FROM pg_catalog.pg_constraint c
+            WHERE conrelid='public.documents'::regclass AND conname='fk_document_publication'
+              AND confrelid='public.ingestion_jobs'::regclass AND contype='f'
+              AND convalidated AND condeferrable AND condeferred
+              AND (SELECT array_agg(a.attname::text ORDER BY k.n)
+                   FROM unnest(c.conkey) WITH ORDINALITY k(id,n)
+                   JOIN pg_catalog.pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.id)
+                  = ARRAY['publication_job_id','id','principal_id']
+              AND (SELECT array_agg(a.attname::text ORDER BY k.n)
+                   FROM unnest(c.confkey) WITH ORDINALITY k(id,n)
+                   JOIN pg_catalog.pg_attribute a ON a.attrelid=c.confrelid AND a.attnum=k.id)
+                  = ARRAY['id','document_id','principal_id']
+        )
+    """),
+        {"predicate": expected},
+    )
+    if not valid:
+        raise RuntimeError("Invalid publication policy or receipt constraint")
+
+
 async def check_ingestion_role(engine: AsyncEngine, *, worker: bool) -> None:
     """Queue workers, reviewers and HTTP logins must be separate roles."""
     await check_runtime_role(engine, worker=worker)
     async with engine.connect() as connection:
+        await check_publication_schema(connection)
         safe = await connection.scalar(
             text("""
             SELECT NOT EXISTS (

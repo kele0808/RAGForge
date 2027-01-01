@@ -145,3 +145,25 @@ async def test_business_permissions_do_not_authorize_paid_evaluation(monkeypatch
     with pytest.raises(runner.EvaluationInputError, match="evaluation"):
         await evaluate(Mock(in_transaction=lambda: False), DATA, openai=True)
     factory.assert_not_called()
+
+
+async def test_reviewed_deployment_retains_temporary_evaluation_only(
+    db_session, monkeypatch
+):
+    from sqlalchemy import select
+
+    from rag.config import settings
+    from rag.retrieve.acl import visible_clause
+    from rag.store.models import Document
+
+    monkeypatch.setattr(settings, "ingestion_bucket", "approved-archive")
+    db_session.add(Document(source="unreviewed", owner_id="evaluator", status="ready"))
+    await db_session.commit()
+    result = await evaluate(db_session, DATA, user_id="evaluator")
+    assert result["hit_at_1"] == 1
+    assert (
+        await db_session.scalar(
+            select(Document.id).where(visible_clause("evaluator", db_session))
+        )
+        is None
+    )
