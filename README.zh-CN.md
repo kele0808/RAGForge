@@ -243,3 +243,5 @@ SEMANTIC_CHUNKING=true uv run --locked python scripts/evaluate_context.py
 [研究落地表](docs/research/README.md)关联 33 个业务问题、现有代码、测试和后续工作。新增研究时同步更新该表，运行 `uv run --extra dev pytest tests/architecture/test_research_coverage.py` 核对覆盖。
 
 [制度查证](docs/spec/28-policy-evidence.md)仅审批部署可显式开启。办理使用 /policies/lookup，提供范围和业务日。审计使用 /policies/replay，另需批次及回放权限。普通聊天不判断制度效力。
+
+[配送排除查证](docs/spec/29-shipping-catalog.md)要求部署方登记范围和目的地。独立接口核验整份已签发目录后返回禁运条目。

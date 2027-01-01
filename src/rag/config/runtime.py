@@ -1,5 +1,6 @@
 from decimal import Decimal
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import (
     BaseModel,
@@ -49,6 +50,9 @@ class Settings(BaseSettings):
     )
     ingestion_mode: Literal["auto", "reviewed", "mixed"] = "auto"
     policy_lookup_enabled: bool = False
+    shipping_catalog_scopes: dict[
+        UUID, Annotated[str, Field(pattern=r"^[A-Z]{2}$")]
+    ] = Field(default_factory=dict)
     han_bigram_enabled: bool = False
     vector_scan_timeout_ms: int = Field(default=0, ge=0, le=30000)
     vector_exact_limit: int = Field(default=0, ge=0, le=4096)

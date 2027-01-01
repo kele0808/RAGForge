@@ -243,3 +243,5 @@ Run `uv run --locked python scripts/evaluate_chinese.py` for paired offline meas
 The [research tracker](docs/research/README.md) links 33 business questions to code, tests and remaining work. Update it with each research note and run `uv run --extra dev pytest tests/architecture/test_research_coverage.py`.
 
 [Policy evidence](docs/spec/28-policy-evidence.md) is opt-in for reviewed deployments. Use /policies/lookup with an explicit scope and business date, or /policies/replay with a recorded batch and audit access. Chat does not determine applicability.
+
+[Shipping exclusions](docs/spec/29-shipping-catalog.md) require a deployment-approved scope and a complete issued catalog. The dedicated endpoint checks every product before returning prohibited items.

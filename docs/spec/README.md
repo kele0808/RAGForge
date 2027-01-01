@@ -67,6 +67,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 26 | [26-reviewed-ingestion.md](./26-reviewed-ingestion.md) | 默认关闭受控部署的同步入口 |
 | 27 | [27-publication-visibility.md](./27-publication-visibility.md) | 存量资料隔离与发布凭据 |
 | 28 | [28-policy-evidence.md](./28-policy-evidence.md) | 制度签发、查证与历史回放 |
+| 29 | [29-shipping-catalog.md](./29-shipping-catalog.md) | 受控目录与显式排除 |
 
 ## 依赖方向
 

@@ -40,6 +40,7 @@ async def lookup_policy(
     scope_id: UUID,
     business_date: date,
     batch: int | None,
+    whole_document: bool = False,
 ) -> PolicyEvidence | None:
     """Never rank or partially return publisher-selected atomic evidence."""
     term = func.public.resolve_policy(
@@ -82,6 +83,19 @@ async def lookup_policy(
         )
         .order_by(proof.c.ordinality)
     )
+    if whole_document:
+        # Count the actual source in this same authorization snapshot. A signed
+        # subset can be sufficient for a clause, never for an exhaustive list.
+        count = (
+            select(func.count())
+            .select_from(Chunk)
+            .where(Chunk.document_id == Document.id)
+            .correlate(Document)
+            .scalar_subquery()
+        )
+        stmt = stmt.where(
+            count == expected, Chunk.chunk_index == proof.c.ordinality - 1
+        )
     rows = (await session.execute(stmt)).all()
     if not rows or len(rows) != rows[0].required:
         return None

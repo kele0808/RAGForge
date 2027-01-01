@@ -14,6 +14,7 @@ from rag.api.errors import Problem
 from rag.config import settings
 from rag.retrieve.acl import bind_read_scope
 from rag.retrieve.policy import PolicyEvidence, lookup_policy
+from rag.retrieve.shipping import MAX_PRODUCTS, PRODUCT, ShippingResult, prohibitions
 
 
 async def require_policy_service() -> None:
@@ -49,7 +50,12 @@ class PolicyReplay(PolicyQuery):
 
 
 async def _resolve(
-    request: Request, session: AsyncSession, data: PolicyQuery, batch: int | None
+    request: Request,
+    session: AsyncSession,
+    data: PolicyQuery,
+    batch: int | None,
+    *,
+    whole_document: bool = False,
 ) -> PolicyEvidence:
     owner = request.state.user_id
     bind_read_scope(session, owner, has_history=False)
@@ -59,6 +65,7 @@ async def _resolve(
         scope_id=data.scope_id,
         business_date=data.business_date,
         batch=batch,
+        whole_document=whole_document,
     )
     if result is None:
         raise HTTPException(404)
@@ -77,3 +84,30 @@ async def replay(
     request: Request, session: Session, data: PolicyReplay
 ) -> PolicyEvidence:
     return await _resolve(request, session, data, data.batch)
+
+
+class ShippingQuery(PolicyQuery):
+    destination: str = Field(pattern=r"^[A-Z]{2}$")
+    exclude: list[Annotated[str, Field(pattern=rf"^{PRODUCT}$")]] = Field(
+        max_length=MAX_PRODUCTS
+    )
+
+    @field_validator("exclude")
+    @classmethod
+    def distinct_products(cls, items: list[str]) -> list[str]:
+        if len(set(items)) != len(items):
+            raise ValueError("Duplicate product")
+        return items
+
+
+@router.post("/shipping-prohibitions")
+async def shipping_prohibitions(
+    request: Request, session: Session, data: ShippingQuery
+) -> ShippingResult:
+    if settings.shipping_catalog_scopes.get(data.scope_id) != data.destination:
+        raise HTTPException(404)
+    policy = await _resolve(request, session, data, None, whole_document=True)
+    result = prohibitions(policy, data.destination, set(data.exclude))
+    if result is None:
+        raise HTTPException(404)
+    return result
