@@ -77,6 +77,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 36 | [36-context-target-coverage.md](./36-context-target-coverage.md) | 严格模式的上下文编号覆盖 |
 | 37 | [37-chat-evidence-diagnostics.md](./37-chat-evidence-diagnostics.md) | 聊天证据诊断 |
 | 38 | [38-full-parent-citations.md](./38-full-parent-citations.md) | 严格回答展示完整父段 |
+| 39 | [39-evidence-comparison.md](./39-evidence-comparison.md) | 完整证据与拒答比较 |
 
 ## 依赖方向
 
