@@ -1,5 +1,7 @@
 # 当编号都命中，回答为什么仍可能错
 
+[Step 36](../spec/36-context-target-coverage.md) 在预算内重选完整父段，减少已召回编号被挤掉导致的拒答。只验证编号覆盖，不保证客户、时效或条件正确。
+
 [Step 23](../spec/23-filtered-retrieval.md) 已接入可选扫描与在线请求级诊断。下文现状为设计时快照。
 
 [决策索引](README.md) · [过滤、引文与拒答的研究依据](../research/filtered-evidence.md) · [制度版本](09-policy-lifecycle.md) · [授权边界](11-department-access.md)

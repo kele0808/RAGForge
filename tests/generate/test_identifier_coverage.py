@@ -76,3 +76,98 @@ async def test_current_id_overrides_old_topic():
             "ADX-157 呢", [hit("ADX-157 退款。")], reference="ADX-156"
         )
     ).status == "extracted"
+
+
+@pytest.mark.parametrize(
+    "q,ref", [("比较 A-01 与 B-2", "Z-3"), ("比较它们", "A-01 与 B-2")]
+)
+async def test_repack_intact_groups_at_exact_wire_budget(monkeypatch, q, ref):
+    monkeypatch.setattr(settings, "context_repack_targets", True)
+    second = [hit('A-01 "条款"。')] + [hit(f"例外{i}。") for i in range(8)]
+    last = [hit("B-2。")]
+    expected = pack_context(q, [second, last], reference=ref)
+    budget = expected.input_bytes
+    overhead = pack_context(q, [[hit("A-01 ")]], reference=ref).input_bytes
+    first = [hit("A-01 " + "x" * (budget - overhead - 2))]
+    assert pack_context(q, [first, last], reference=ref).input_bytes > budget
+    assert pack_context(q, [first], reference=ref).input_bytes <= budget
+    assert pack_context(q, [first, second], reference=ref).input_bytes > budget
+    groups = [first, second, last]
+    monkeypatch.setattr(settings, "context_max_bytes", budget)
+    assert pack_context(q, groups, reference=ref).chunks == expected.chunks
+    answer = await generator((1, 1), (10, 1)).generate_groups(q, groups, reference=ref)
+    assert [c.chunk_id for c in answer.citations] == [
+        second[0].chunk_id,
+        last[0].chunk_id,
+    ]
+    monkeypatch.setattr(settings, "context_max_bytes", budget - 1)
+    gen = generator((1, 1), (10, 1))
+    assert (await gen.generate_groups(q, groups, reference=ref)).status == "no_evidence"
+    gen.client.chat.completions.create.assert_not_awaited()
+
+
+def test_compatibility_and_unbounded_callers_keep_greedy_order(monkeypatch):
+    q = "A-1 B-2"
+    first = [hit("A-1 " + "x" * 100)]
+    groups = [first, [hit("A-1")], [hit("B-2")]]
+    for strict in (True, False):
+        budget = pack_context(q, [first], strict=strict).input_bytes
+        monkeypatch.setattr(settings, "context_max_bytes", budget)
+        candidate = groups + [[hit(str(i))] for i in range(6)] if strict else groups
+        assert pack_context(q, candidate, strict=strict).chunks == tuple(first)
+
+
+def test_repacking_matches_exhaustive_wire_size_oracle(monkeypatch):
+    from itertools import product
+
+    from rag.generate.citations import EvidenceIndex
+    from rag.generate.prompt import build_prompt
+
+    q = "A-1 B-2 C-3"
+    groups = [
+        [hit(t)]
+        for t in [
+            "噪声" * 30,
+            "A-1",
+            "C-3",
+            "B-2",
+            "A-1 B-2",
+            "B-2 C-3",
+            "补充",
+            "A-1 B-2 C-3",
+        ]
+    ]
+    candidates = []
+    for flags in product((True, False), repeat=8):
+        chunks = tuple(g[0] for g, keep in zip(groups, flags, strict=True) if keep)
+        index = EvidenceIndex(chunks)
+        if index.covers(("A-1", "B-2", "C-3")):
+            size = sum(len(m["content"].encode()) for m in build_prompt(q, index))
+            candidates.append((size, chunks))
+    rescued = 0
+    for limit in sorted({size for size, _ in candidates}):
+        monkeypatch.setattr(settings, "context_max_bytes", limit)
+        expected = next(chunks for size, chunks in candidates if size <= limit)
+        monkeypatch.setattr(settings, "context_repack_targets", False)
+        baseline = pack_context(q, groups)
+        monkeypatch.setattr(settings, "context_repack_targets", True)
+        selected = pack_context(q, groups)
+        assert selected.chunks == expected
+        if baseline.index.covers(("A-1", "B-2", "C-3")):
+            assert selected.messages == baseline.messages
+        else:
+            rescued += 1
+    assert rescued > 0
+
+
+async def test_disabled_repacking_retains_safe_refusal(monkeypatch):
+    q = "A-1 B-2"
+    first = [hit("A-1 " + "x" * 100)]
+    groups = [first, [hit("A-1")], [hit("B-2")]]
+    monkeypatch.setattr(
+        settings, "context_max_bytes", pack_context(q, [first]).input_bytes
+    )
+    monkeypatch.setattr(settings, "context_repack_targets", False)
+    gen = generator((1, 1), (2, 1))
+    assert (await gen.generate_groups(q, groups)).status == "no_evidence"
+    gen.client.chat.completions.create.assert_not_awaited()

@@ -113,3 +113,35 @@ async def test_compatible_output_requires_only_the_packed_context(monkeypatch):
     model.chat.completions.create.assert_awaited_once()
     reader.matches_snapshot.assert_awaited_once_with((used,), user_id="alice")
     assert result.status == "no_evidence" and "private" not in result.text
+
+
+async def test_repacked_context_is_rechecked_before_disclosure(monkeypatch):
+    from rag.generate.context import pack_context
+
+    monkeypatch.setattr(settings, "context_repack_targets", True)
+
+    q = "A-1 B-2"
+    chunks = [
+        ChunkHit(str(i), "doc", text, "policy", None, 1.0)
+        for i, text in enumerate(["A-1 " + "x" * 100, "A-1", "例外", "B-2"])
+    ]
+    groups = [chunks[:1], chunks[1:3], chunks[3:]]
+    monkeypatch.setattr(
+        settings, "context_max_bytes", pack_context(q, groups[:1]).input_bytes
+    )
+    reader = AsyncMock()
+    reader.expand.return_value = groups
+    reader.matches_snapshot.return_value = False
+    retriever = AsyncMock()
+    retriever.retrieve.return_value = chunks
+    model = _model('{"selections":[{"n":1,"unit":1},{"n":3,"unit":1}]}')
+    result = await run_rag(
+        user_id="alice",
+        question=q,
+        retriever=retriever,
+        context_reader=reader,
+        generator=AnswerGenerator(model),
+    )
+    model.chat.completions.create.assert_awaited_once()
+    reader.matches_snapshot.assert_awaited_once_with(tuple(chunks[1:]), user_id="alice")
+    assert result.status == "no_evidence" and not result.citations

@@ -74,6 +74,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 33 | [33-charge-review.md](./33-charge-review.md) | 取消后的费用告警与只读核对 |
 | 34 | [34-batch-correlation.md](./34-batch-correlation.md) | 异步入库按批次核对用量 |
 | 35 | [35-rerank-score-reuse.md](./35-rerank-score-reuse.md) | 同请求精排分数复用 |
+| 36 | [36-context-target-coverage.md](./36-context-target-coverage.md) | 严格模式的上下文编号覆盖 |
 
 ## 依赖方向
 

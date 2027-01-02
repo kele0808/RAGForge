@@ -1,11 +1,13 @@
 """Use the same serialized evidence budget for offline measurement and generation."""
 
 from dataclasses import dataclass
+from itertools import product
 
 from openai.types.chat import ChatCompletionMessageParam
 
 from rag.config import settings
 from rag.domain import ChunkHit
+from rag.domain.identifiers import targets
 from rag.generate.citations import EvidenceIndex
 from rag.generate.prompt import build_prompt
 
@@ -26,12 +28,61 @@ def pack_context(
     reference: str = "",
 ) -> PackedContext | None:
     """At most eight groups for /chat. Never truncate an exception to save space."""
-    packed = None
-    for group in groups:
-        candidate = (packed.chunks if packed else ()) + tuple(group)
-        index = EvidenceIndex(candidate)
+
+    def render(chunks: tuple[ChunkHit, ...]) -> PackedContext:
+        index = EvidenceIndex(chunks)
         messages = build_prompt(question, index, strict=strict, reference=reference)
         size = sum(len(str(m["content"]).encode("utf-8")) for m in messages)
-        if index and size <= settings.context_max_bytes:
-            packed = PackedContext(candidate, index, messages, size)
+        return PackedContext(chunks, index, messages, size)
+
+    limit = settings.context_max_bytes
+    packed = None
+    for group in groups:
+        candidate = render((packed.chunks if packed else ()) + tuple(group))
+        if candidate.index and candidate.input_bytes <= limit:
+            packed = candidate
+
+    required = targets(question, reference) if strict else ()
+    if (
+        not packed
+        or len(groups) > 8
+        or not settings.context_repack_targets
+        or packed.index.covers(required)
+    ):
+        return packed
+
+    # A group rendered alone gives a lower bound on its incremental byte cost.
+    # Joining arrays adds separators and later chunk numbers can grow in width.
+    base = render(()).input_bytes
+    needed = set(required)
+    options = []
+    for group in groups:
+        single = render(tuple(group))
+        if single.index and single.input_bytes <= limit:
+            options.append(
+                (
+                    single.chunks,
+                    needed.intersection(single.index.visible_identifiers()),
+                    single.input_bytes - base,
+                )
+            )
+
+    if not needed.issubset(code for _, codes, _ in options for code in codes):
+        return packed
+
+    # Prefer inclusion at each rank. Only materialize viable combinations and
+    # always measure the final JSON with its actual citation numbering.
+    for flags in product((True, False), repeat=len(options)):
+        chosen = [opt for opt, keep in zip(options, flags, strict=True) if keep]
+        # Each join between nonempty passage arrays contributes ", ".
+        if (
+            not chosen
+            or base + 2 * (len(chosen) - 1) + sum(cost for _, _, cost in chosen) > limit
+        ):
+            continue
+        if not needed.issubset(code for _, codes, _ in chosen for code in codes):
+            continue
+        candidate = render(tuple(hit for group, _, _ in chosen for hit in group))
+        if candidate.input_bytes <= limit and candidate.index.covers(required):
+            return candidate
     return packed

@@ -95,9 +95,13 @@ class EvidenceIndex:
 
     def covers(self, required: tuple[str, ...]) -> bool:
         """Only visible units count, excluding metadata and historical turns."""
-        return not required or set(required).issubset(
+        return not required or set(required).issubset(self.visible_identifiers())
+
+    def visible_identifiers(self) -> set[str]:
+        """Use the same unit boundaries for context planning and validation."""
+        return {
             code for span in self._units.values() for code in identifiers(span.quote)
-        )
+        }
 
     def resolve(self, raw: str, *, required: tuple[str, ...] = ()) -> Answer:
         try:
