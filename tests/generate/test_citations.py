@@ -34,8 +34,8 @@ def test_snapshot_round_trip_repeats_and_original_markers():
     hits.reverse()
     answer = index.resolve(payload((2, 1), (1, 4), (2, 1), (2, 2)))
     assert answer.status == "extracted"
-    assert answer.text == "原文[99]。[2]\n📝无需证明。[1]\n条件A，条件B；均适用。[2]"
-    assert [cite.n for cite in answer.citations] == [2, 1, 2]
+    assert answer.text == f"{SECOND.content}[2]\n{FIRST.content}[1]"
+    assert [cite.n for cite in answer.citations] == [2, 1]
     for cite in answer.citations:
         hit = [FIRST, SECOND][cite.n - 1]
         assert hit.content[slice(*cite.chunk_range)] == cite.quote
@@ -47,7 +47,7 @@ def test_snapshot_round_trip_repeats_and_original_markers():
             hit.page,
         )
         assert cite.char_range is None
-    assert answer.citations[1].chunk_range[0] == FIRST.content.rindex("📝")
+    assert answer.citations[1].chunk_range == (0, len(FIRST.content))
     assert json.loads(json.dumps(asdict(answer)))["status"] == "extracted"
 
 
@@ -85,7 +85,7 @@ def test_abstention_and_blank_chunks_keep_original_numbers():
     index = EvidenceIndex([blank, FIRST])
     assert index.resolve(payload()).status == "no_evidence"
     assert index.resolve(payload((1, 1))).status == "invalid_evidence"
-    assert index.resolve(payload((2, 3))).text == "📝无需证明。[2]"
+    assert index.resolve(payload((2, 3))).text == f"{FIRST.content}[2]"
 
 
 def test_compatible_markers_are_bounded_and_ordered():
@@ -105,3 +105,23 @@ def test_cleaning_must_not_fabricate_new_references():
     result = compatible_answer("原文[1[99]]", [FIRST])
     assert not result.citations
     assert "[1]" not in result.text
+
+
+@pytest.mark.parametrize("field", ["document_id", "source", "page"])
+def test_explicit_parent_must_share_document_and_page(field):
+    from dataclasses import replace
+
+    other = replace(FIRST, **{field: getattr(SECOND, field)})
+    with pytest.raises(ValueError, match="Inconsistent"):
+        EvidenceIndex.from_groups([[FIRST, other]])
+
+
+def test_selection_limit_never_truncates_a_selected_parent():
+    from dataclasses import replace
+
+    group = [replace(FIRST, chunk_id=str(i), content=f"条款{i}。") for i in range(18)]
+    index = EvidenceIndex.from_groups([group])
+    group.clear()
+    answer = index.resolve(payload((1, 1)))
+    assert len(answer.citations) == 18
+    assert answer.text.endswith("条款17。[18]")

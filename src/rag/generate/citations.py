@@ -71,8 +71,12 @@ class EvidenceIndex:
     """Model-visible unit IDs refer to fixed slices, never model-supplied offsets."""
 
     def __init__(self, chunks: Sequence[ChunkHit]) -> None:
+        # Flat legacy callers have no trusted parent relationship. Never infer
+        # siblings from a shared page, source name or consecutive ranking.
+        self.chunks = tuple(chunks)
+        self._parents = {n: range(n, n + 1) for n in range(1, len(chunks) + 1)}
         self._units: dict[tuple[int, int], _Span] = {}
-        for n, hit in enumerate(chunks, 1):
+        for n, hit in enumerate(self.chunks, 1):
             text = hit.content
             start = unit = 0
             for end in [m.end() for m in _BOUNDARY.finditer(text)] + [len(text)]:
@@ -83,6 +87,20 @@ class EvidenceIndex:
                     left = start + len(raw) - len(raw.lstrip())
                     self._units[n, unit] = _Span(n, hit, left, left + len(quote))
                 start = end
+
+    @classmethod
+    def from_groups(cls, groups: Sequence[Sequence[ChunkHit]]) -> EvidenceIndex:
+        """Freeze authorized group boundaries before awaiting model output."""
+        index = cls(tuple(hit for group in groups for hit in group))
+        start = 1
+        for group in groups:
+            if len({(h.document_id, h.source, h.page) for h in group}) > 1:
+                raise ValueError("Inconsistent evidence parent")
+            parent = range(start, start + len(group))
+            for n in parent:
+                index._parents[n] = parent
+            start = parent.stop
+        return index
 
     def __bool__(self) -> bool:
         return bool(self._units)
@@ -124,12 +142,17 @@ class EvidenceIndex:
 
         lines, citations = [], []
         offset = 0
-        for key in keys:
-            span = self._units[key]
-            line = f"{span.quote}[{span.n}]"
-            lines.append(line)
-            citations.append(span.citation(offset + len(span.quote)))
-            offset += len(line) + 1  # Newline between extracted passages.
+        # Expand only after every selected unit passes the strict gate. A
+        # sibling may contain a mandatory exception but cannot rescue a wrong ID.
+        parents = dict.fromkeys(self._parents[n] for n, _ in keys)
+        for parent in parents:
+            for n in parent:
+                hit = self.chunks[n - 1]
+                span = _Span(n, hit, 0, len(hit.content))
+                line = f"{hit.content}[{n}]"
+                lines.append(line)
+                citations.append(span.citation(offset + len(hit.content)))
+                offset += len(line) + 1  # Newline between stored chunks.
         return Answer("\n".join(lines), citations, AnswerStatus.EXTRACTED)
 
 

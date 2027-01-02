@@ -30,17 +30,20 @@ def pack_context(
 ) -> PackedContext | None:
     """At most eight groups for /chat. Never truncate an exception to save space."""
 
-    def render(chunks: tuple[ChunkHit, ...]) -> PackedContext:
-        index = EvidenceIndex(chunks)
+    def render(parents: tuple[tuple[ChunkHit, ...], ...]) -> PackedContext:
+        index = EvidenceIndex.from_groups(parents)
         messages = build_prompt(question, index, strict=strict, reference=reference)
         size = sum(len(str(m["content"]).encode("utf-8")) for m in messages)
-        return PackedContext(chunks, index, messages, size)
+        return PackedContext(index.chunks, index, messages, size)
 
     limit = settings.context_max_bytes
     packed = None
+    retained: tuple[tuple[ChunkHit, ...], ...] = ()
     for group in groups:
-        candidate = render((packed.chunks if packed else ()) + tuple(group))
+        proposed = retained + (tuple(group),)
+        candidate = render(proposed)
         if candidate.index and candidate.input_bytes <= limit:
+            retained = proposed
             packed = candidate
 
     required = targets(question, reference) if strict else ()
@@ -58,7 +61,7 @@ def pack_context(
     needed = set(required)
     options = []
     for group in groups:
-        single = render(tuple(group))
+        single = render((tuple(group),))
         if single.index and single.input_bytes <= limit:
             options.append(
                 (
@@ -83,7 +86,7 @@ def pack_context(
             continue
         if not needed.issubset(code for _, codes, _ in chosen for code in codes):
             continue
-        candidate = render(tuple(hit for group, _, _ in chosen for hit in group))
+        candidate = render(tuple(group for group, _, _ in chosen))
         if candidate.input_bytes <= limit and candidate.index.covers(required):
             return replace(candidate, repacked=True)
     return packed

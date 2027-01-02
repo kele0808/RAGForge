@@ -146,7 +146,10 @@ async def test_chat_expands_ranked_child_and_rebinds_original_offsets(
         model.chat.completions.create.await_args.kwargs["messages"][1]["content"]
     )
     assert [p["text"] for p in data["passages"]] == [rule, exception]
-    (cite,) = answer["citations"]
+    assert answer["text"] == f"{rule}[1]\n{exception}[2]"
+    cite, condition = answer["citations"]
+    assert condition["quote"] == exception
+    assert condition["chunk_id"] == str(rows[1].id)
     assert cite["chunk_id"] == str(rows[0].id)
     assert rows[0].content[slice(*cite["chunk_range"])] == rule == cite["quote"]
     # Simulate a previously retrieved seed after withdrawal. No generation is allowed.

@@ -92,7 +92,9 @@ for citation in answer.citations:
 | `invalid_evidence` | 任一选择无效、输出截断或模型拒绝时整答拒答。网络异常仍向上传播。 |
 | `unverified` | 仅显式使用 `AnswerGenerator(client, mode="compatible")` 才允许自由回答，可能没有引用。 |
 
-同一片段可能多次被引用。用 `answer_range` 定位服务端生成的编号，用 `chunk_range` 回读授权片段中的原文。区间按 Unicode 码点从零计数，含左端、不含右端。原文件偏移 `char_range` 暂为空。仅以纯文本展示内容，禁止把原文自带的编号或 HTML 当作链接。引用能证明原文出处，模型仍可能遗漏例外条款或选错句段。
+严格聊天按首次选中的顺序展示完整父段，每个父段只展示一次。子块按原顺序逐块附编号，包含模型没有单独选中的例外。没有父段元数据的旧块独立展示。引文数可能超过模型选择数。用 `answer_range` 定位服务端生成的编号，用 `chunk_range` 回读授权片段中的原文。区间按 Unicode 码点从零计数，含左端、不含右端。原文件偏移 `char_range` 暂为空。仅以纯文本展示内容，禁止把原文自带的编号或 HTML 当作链接。引用能证明原文出处，仍可能遗漏其他父段的例外或选错材料。
+
+单轮 ask 与聊天使用相同的问题校验（非空、最多 2000 字）、超时和数据库权限复查。完整回答可能超过单条历史消息上限。追问只需传已授权的用户轮次，避免回传整段助手回答。 两路 SQL 会话不同或混合其他来源时，必须显式提供能验证所有来源的 context_reader。
 
 [引用规格](docs/spec/08-citations.md) · [研究与验证方法](docs/research/extractive-citations.md) · [数据库集成测试](tests/generate/test_citation_acl.py)
 

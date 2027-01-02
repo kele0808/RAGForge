@@ -120,3 +120,22 @@ async def test_malformed_completion_envelope(choices):
     client.chat.completions.create.return_value.choices = choices
     answer = await AnswerGenerator(client).generate("q", [HIT])
     assert answer.status == "invalid_evidence"
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+async def test_unverified_sql_origin_requires_explicit_reader(mixed):
+    from rag.retrieve.lexical import LexicalSearcher
+    from rag.retrieve.service import RetrieveService
+    from rag.retrieve.vector import VectorSearcher
+
+    vector = AsyncMock() if mixed else VectorSearcher(AsyncMock(), AsyncMock())
+    service = RetrieveService(LexicalSearcher(AsyncMock()), vector, None)
+    service.retrieve = AsyncMock(return_value=[])
+    with pytest.raises(ValueError, match="explicit context_reader"):
+        await ask(
+            "policy",
+            user_id="alice",
+            retriever=service,
+            generator=AnswerGenerator(fake_client()),
+        )
+    service.retrieve.assert_not_awaited()

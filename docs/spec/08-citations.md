@@ -1,5 +1,7 @@
 # Step 8 · 可核验的原文引用
 
+[Step 38](38-full-parent-citations.md) 更新严格展示规则。句段用于核验选择，返回完整父段，每个存储子块各有一个原文编号。下文保留初始设计。
+
 [设计依据](../research/extractive-citations.md) · 前置条件为 Step 7 返回的有序、已授权 ChunkHit 快照。检索不负责引用，生成不访问数据库。
 
 ## 评审决策

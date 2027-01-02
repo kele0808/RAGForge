@@ -96,7 +96,9 @@ for citation in answer.citations:
 | `invalid_evidence` | An invalid selection, truncation or provider refusal rejects the whole answer. Transport errors propagate. |
 | `unverified` | Only `AnswerGenerator(client, mode="compatible")` allows free text and potentially missing citations. |
 
-A chunk can appear more than once. Use `answer_range` for trusted markers and `chunk_range` to recover the quotation. Both are zero-based, half-open Unicode code-point offsets. Original file offsets (`char_range`) remain unset. Render content as plain text. Never interpret embedded HTML or numbers in the source as links. Exact provenance does not guarantee relevance or coverage of exceptions.
+Strict chat displays each selected parent once in first-selection order. Every stored child is quoted in source order with its own marker, including conditions the model did not select. Legacy chunks without parent metadata stand alone. A response can have more citations than model selections. Use `answer_range` for trusted markers and `chunk_range` to recover the quotation. Both are zero-based, half-open Unicode code-point offsets. Original file offsets (`char_range`) remain unset. Render content as plain text. Never interpret embedded HTML or numbers in the source as links. Exact provenance does not guarantee relevance or coverage of exceptions.
+
+The single-turn ask helper uses the same question validation (nonblank, up to 2,000 characters), timeout and SQL permission checks as chat. A full answer may exceed the history message limit. Send authorized user turns only for follow-ups. For mixed sources or separate SQL sessions, supply an explicit context_reader that verifies the origin of every hit.
 
 [Citation contract](docs/spec/08-citations.md) · [Research notes](docs/research/extractive-citations.md) · [Database integration test](tests/generate/test_citation_acl.py)
 

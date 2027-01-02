@@ -96,10 +96,7 @@ async def test_repack_intact_groups_at_exact_wire_budget(monkeypatch, q, ref):
     monkeypatch.setattr(settings, "context_max_bytes", budget)
     assert pack_context(q, groups, reference=ref).chunks == expected.chunks
     answer = await generator((1, 1), (10, 1)).generate_groups(q, groups, reference=ref)
-    assert [c.chunk_id for c in answer.citations] == [
-        second[0].chunk_id,
-        last[0].chunk_id,
-    ]
+    assert [c.chunk_id for c in answer.citations] == [h.chunk_id for h in second + last]
     monkeypatch.setattr(settings, "context_max_bytes", budget - 1)
     gen = generator((1, 1), (10, 1))
     assert (await gen.generate_groups(q, groups, reference=ref)).status == "no_evidence"
@@ -171,3 +168,27 @@ async def test_disabled_repacking_retains_safe_refusal(monkeypatch):
     gen = generator((1, 1), (2, 1))
     assert (await gen.generate_groups(q, groups)).status == "no_evidence"
     gen.client.chat.completions.create.assert_not_awaited()
+
+
+async def test_selected_parents_expand_once_in_source_order_only_after_validation():
+    groups = [
+        [hit("未选资料。")],
+        [hit("AX-01 允许报销。\r\n  保存原件。"), hit("试用期除外。[99]")],
+        [hit("另一个条件。"), hit("BX-02 不适用。")],
+    ]
+    answer = await generator((5, 1), (2, 1), (2, 2), (5, 1)).generate_groups(
+        "比较 AX-01 和 BX-02", groups
+    )
+    assert [c.n for c in answer.citations] == [4, 5, 2, 3]
+    assert [c.quote for c in answer.citations] == [
+        h.content for h in groups[2] + groups[1]
+    ]
+    assert "未选" not in answer.text
+    for c in answer.citations:
+        assert answer.text[slice(*c.answer_range)] == f"[{c.n}]"
+        assert c.chunk_range == (0, len(c.quote))
+    # Automatically displayed siblings cannot satisfy missing model selections.
+    invalid = await generator((4, 1), (2, 1)).generate_groups(
+        "比较 AX-01 和 BX-02", groups
+    )
+    assert invalid.status == "invalid_evidence" and not invalid.citations

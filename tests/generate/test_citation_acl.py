@@ -98,7 +98,7 @@ async def test_only_visible_evidence_crosses_generation_boundary(db_session):
         "policy allowed。",
         "无需证明。",
     ]
-    assert answer.text == "无需证明。[1]"
+    assert answer.text == f"{allowed.content}[1]"
     (cite,) = answer.citations
     assert (cite.document_id, cite.chunk_id, cite.page, cite.source) == (
         str(doc_id),
@@ -107,3 +107,53 @@ async def test_only_visible_evidence_crosses_generation_boundary(db_session):
         "allowed",
     )
     assert allowed.content[slice(*cite.chunk_range)] == cite.quote
+
+
+async def test_standalone_sql_ask_expands_and_rechecks_parent(db_session, monkeypatch):
+    from types import SimpleNamespace
+
+    from rag.domain import ChunkHit
+
+    repo = Repository(db_session)
+    vector = [1.0] * settings.embedding_dim
+    doc = await repo.create_document(
+        owner_id="alice",
+        source="terms",
+        chunks=[
+            NewChunk(t, i, vector, 1, 0, i * 10, "structure-v1")
+            for i, t in enumerate(["允许。", "试用期除外。"])
+        ],
+    )
+    row = (await repo.get_chunks_by_document(doc))[0]
+    seed = ChunkHit(str(row.id), str(doc), row.content, "terms", 1, 1.0)
+    service = RetrieveService(
+        LexicalSearcher(db_session), VectorSearcher(db_session, AsyncMock()), None
+    )
+    monkeypatch.setattr(service, "retrieve", AsyncMock(return_value=[seed]))
+    client = AsyncMock()
+    message = SimpleNamespace(content='{"selections":[{"n":1,"unit":1}]}', refusal=None)
+    client.chat.completions.create.return_value = SimpleNamespace(
+        choices=[SimpleNamespace(message=message, finish_reason="stop")]
+    )
+
+    async def query():
+        return await ask(
+            "报销",
+            user_id="alice",
+            retriever=service,
+            generator=AnswerGenerator(client),
+        )
+
+    assert (await query()).text == "允许。[1]\n试用期除外。[2]"
+
+    async def withdraw(**kwargs):
+        await db_session.execute(
+            update(Document).where(Document.id == doc).values(deleted_at=func.now())
+        )
+        await db_session.commit()
+        return client.chat.completions.create.return_value
+
+    client.chat.completions.create.side_effect = withdraw
+    assert (await query()).status == "no_evidence"
+    assert (await query()).status == "no_evidence"
+    assert client.chat.completions.create.await_count == 2

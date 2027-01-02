@@ -22,7 +22,9 @@ from rag.generate.rewrite import Conversation, Turn, select_reference
 from rag.qa.diagnostics import ChatTrace
 from rag.qa.state import GraphInput, GraphOutput, RAGState, RequestContext
 from rag.retrieve.context import ContextReader
+from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.service import RetrieveService
+from rag.retrieve.vector import VectorSearcher
 
 
 async def _rewrite(
@@ -144,6 +146,19 @@ async def run_rag(
         or re.search(r"[\x00\ud800-\udfff]", user_id)
     ):
         raise ValueError("user_id is required")
+    # Built-in SQL callers must not silently lose parent expansion or the
+    # final ACL check when they omit the HTTP dependency factory.
+    if context_reader is None and isinstance(retriever, RetrieveService):
+        sources = (retriever.lexical, retriever.vector)
+        sql = [s for s in sources if isinstance(s, (LexicalSearcher, VectorSearcher))]
+        if sql:
+            # UUIDs are local to a store. Never resolve mixed-source hits
+            # against whichever database happened to be listed first.
+            if len(sql) != len(sources) or sql[0].session is not sql[1].session:
+                raise ValueError(
+                    "Ambiguous SQL sources require an explicit context_reader"
+                )
+            context_reader = ContextReader(sql[0].session)
     context = RequestContext(
         user_id, retriever, generator, rewrite_client, context_reader, request_id, trace
     )
