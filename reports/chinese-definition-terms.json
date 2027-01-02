@@ -1,0 +1,57 @@
+{
+    "dataset_sha256": "93153d03596fc492dfd8e640beb67afbe2d60162dc7777f5e383b3ddbf681bf0",
+    "n_questions": 564,
+    "n_passages": 120,
+    "rerank_candidates": 50,
+    "recall_k": 50,
+    "eligible_definition_queries": 3,
+    "simple_index_bytes": 245760,
+    "additional_index_bytes": 679936,
+    "enhanced": {
+        "lexical_hit_at_50": 0.9929078014184397,
+        "lexical_median_ms": 2.957,
+        "lexical_p95_ms": 6.019,
+        "hybrid": {
+            "hit_at_1": 0.898936170212766,
+            "recall_at_1": 0.898936170212766,
+            "hit_at_5": 0.9822695035460993,
+            "recall_at_5": 0.9822695035460993,
+            "hit_at_10": 0.9929078014184397,
+            "recall_at_10": 0.9929078014184397,
+            "mrr_at_10": 0.9327345772824496
+        }
+    },
+    "definition": {
+        "lexical_hit_at_50": 0.9964539007092199,
+        "lexical_median_ms": 2.981,
+        "lexical_p95_ms": 5.75,
+        "hybrid": {
+            "hit_at_1": 0.9024822695035462,
+            "recall_at_1": 0.9024822695035462,
+            "hit_at_5": 0.9822695035460993,
+            "recall_at_5": 0.9822695035460993,
+            "hit_at_10": 0.9929078014184397,
+            "recall_at_10": 0.9929078014184397,
+            "mrr_at_10": 0.9348031352020713
+        }
+    },
+    "changes": {
+        "1": {
+            "gained": [
+                238,
+                245
+            ],
+            "lost": []
+        },
+        "5": {
+            "gained": [],
+            "lost": []
+        },
+        "10": {
+            "gained": [],
+            "lost": []
+        }
+    },
+    "source_sha256": "691d0b3359bc6b8faa8de931dfdfe21d50a65861ae348e32a0d1a0190b0c8835",
+    "partition": "xquad-zh-unused-unique-v1"
+}

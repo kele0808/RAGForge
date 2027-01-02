@@ -20,6 +20,11 @@ async def main() -> None:
     parser.add_argument(
         "--xquad-holdout", type=Path, help="Pinned public xquad.zh.json"
     )
+    parser.add_argument(
+        "--definition-terms",
+        action="store_true",
+        help="Compare Han bigrams with and without definition term matching",
+    )
     args = parser.parse_args()
     if args.xquad_holdout:
         try:
@@ -31,7 +36,9 @@ async def main() -> None:
     engine = create_async_engine(settings.database_url, hide_parameters=True)
     try:
         async with AsyncSession(engine) as session:
-            result = await compare_chinese(session, data)
+            result = await compare_chinese(
+                session, data, definition_terms=args.definition_terms
+            )
             if args.xquad_holdout:
                 result.update(
                     source_sha256=SOURCE_SHA256, partition="xquad-zh-unused-unique-v1"

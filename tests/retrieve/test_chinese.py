@@ -151,3 +151,53 @@ async def test_documents_keep_unsampled_pairs_and_updates_replace_index_entries(
     )
     assert not await searcher.search(unsampled, user_id="alice")
     assert await searcher.search("采购", user_id="alice")
+
+
+@pytest.mark.parametrize("term", ["DECnet", "Internet2"])
+async def test_definition_requires_whole_term_before_limit(
+    db_session, monkeypatch, term
+):
+    for noise in [
+        "它是什么",
+        term + "X是什么",
+        term + "-v2",
+        term + "_2",
+        term + ".3",
+        "x" + term,
+    ]:
+        await _insert(db_session, noise)
+    await _insert(db_session, term + "是什么", owner_id="bob")
+    query = term + "是什么？"
+    legacy = LexicalSearcher(db_session, han_bigrams=True, definition_terms=False)
+    assert "它是什么" in [
+        h.content for h in await legacy.search(query, user_id="alice")
+    ]
+    monkeypatch.setattr(settings, "han_bigram_enabled", True)
+    monkeypatch.setattr(settings, "han_definition_terms_enabled", True)
+    guarded = LexicalSearcher(db_session)
+    assert await guarded.search(query, user_id="alice") == []
+    body = term.swapcase() + "是协议。"
+    await _insert(db_session, body)
+    for limit in (1, 50):
+        assert [
+            h.content for h in await guarded.search(query, user_id="alice", top_k=limit)
+        ] == [body]
+    plain = LexicalSearcher(db_session, han_bigrams=False, definition_terms=True)
+    assert await plain.search(query, user_id="alice") == []
+
+
+def test_definition_grammar_never_accepts_identifiers_or_query_operators():
+    from rag.retrieve.chinese import definition_term
+
+    assert definition_term("  MySQL8 是什么? ") == "mysql8"
+    for query in [
+        "AX-01是什么",
+        "X 是什么",
+        "SQL:*是什么",
+        "A | B是什么",
+        "SQL\n是什么",
+        "请问SQL是什么",
+        "a" * 65 + "是什么",
+        "版本2是什么",
+    ]:
+        assert definition_term(query) is None

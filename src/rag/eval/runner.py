@@ -140,7 +140,7 @@ async def evaluate(
         ids = await seed_dataset(session, data, user_id, encoder)
         ranker = CrossEncoderReranker(settings.rerank_model) if rerank else None
         service = RetrieveService(
-            LexicalSearcher(session, stable_ties=True),
+            LexicalSearcher(session, stable_ties=True, definition_terms=False),
             VectorSearcher(session, encoder, stable_ties=True),
             ranker,
         )

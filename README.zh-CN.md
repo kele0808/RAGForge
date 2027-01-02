@@ -236,6 +236,8 @@ SEMANTIC_CHUNKING=true uv run --locked python scripts/evaluate_context.py
 
 设置 `HAN_BIGRAM_ENABLED=true` 并重启，每条词法查询最多使用 32 个相邻汉字对。保留原有精确编号查询与权限检查。默认关闭，回滚迁移前先关闭并重启。上线前用企业样本验证高频词负载和多轮追问。
 
+开启双字后，可另设 `HAN_DEFINITION_TERMS_ENABLED=true` 并重启，仅针对如 `DECnet是什么` 的单术语定义问句启用前缀候选和存储块内的原文边界复查。仅词法路受影响，默认关闭。关闭该开关并重启即可恢复原双字策略。术语紧跟中文前缀时仍可能漏召回。用 `uv run python scripts/evaluate_chinese.py --definition-terms --xquad-holdout /path/to/xquad.zh.json` 单独对照。旧 CSV、分路和上下文评测固定关闭此实验。
+
 运行 `uv run --locked python scripts/evaluate_chinese.py` 可离线对照两种配置。`scripts/evaluate.py` 的 CSV 新增 `han_bigram_enabled`，请用新的 `--out` 文件。参见[规格](docs/spec/15-chinese-retrieval.md)和[实验及局限](docs/research/chinese-retrieval.md)。
 
 ## 返回前的权限复查

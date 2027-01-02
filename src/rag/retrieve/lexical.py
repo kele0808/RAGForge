@@ -8,6 +8,7 @@ from rag.config import settings
 from rag.domain import ChunkHit
 from rag.domain.identifiers import exact_identifier
 from rag.retrieve.acl import visible_clause
+from rag.retrieve.chinese import definition_term
 from rag.retrieve.chinese import han_bigrams as query_pairs
 from rag.store.models import Chunk, Document
 
@@ -19,8 +20,14 @@ class LexicalSearcher:
         *,
         stable_ties: bool = False,
         han_bigrams: bool | None = None,
+        definition_terms: bool | None = None,
     ) -> None:
         self.stable_ties = stable_ties
+        self.definition_terms = (
+            settings.han_definition_terms_enabled
+            if definition_terms is None
+            else definition_terms
+        )
         self.session = session
         self.han_bigrams = (
             settings.han_bigram_enabled if han_bigrams is None else han_bigrams
@@ -42,6 +49,16 @@ class LexicalSearcher:
                 cast([identifier], ARRAY(Text))
             )
             rank = literal(1.0)
+        elif pairs and self.definition_terms and (term := definition_term(query)):
+            # PostgreSQL simple can tokenize "DECnet是" as one lexeme. Use
+            # the existing GIN prefix path, then reject longer ASCII tokens
+            # and version suffixes before LIMIT. Both expressions are bound.
+            prefix = cast(term + ":*", TSQUERY)
+            boundary = rf"(^|[^A-Za-z0-9_-]){term}(?![A-Za-z0-9_-]|[.][A-Za-z0-9])"
+            predicate = Chunk.tsv.op("@@")(prefix) & Chunk.content.collate("C").op(
+                "~*"
+            )(boundary)
+            rank = func.ts_rank_cd(Chunk.tsv, prefix)
         else:
             tsquery = func.plainto_tsquery("simple", query)
             predicate = Chunk.tsv.op("@@")(tsquery)

@@ -41,7 +41,7 @@ async def compare_views(session: AsyncSession, data: Dataset) -> dict:
     try:
         ids = await seed_dataset(session, data, "eval", encoder)
         service = RetrieveService(
-            LexicalSearcher(session, stable_ties=True),
+            LexicalSearcher(session, stable_ties=True, definition_terms=False),
             VectorSearcher(session, encoder, stable_ties=True),
             None,
         )

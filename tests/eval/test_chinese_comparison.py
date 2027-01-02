@@ -89,3 +89,24 @@ def test_paired_changes_keep_fixture_line_numbers_across_cutoffs():
         "5": {"gained": [2], "lost": []},
         "10": {"gained": [2], "lost": []},
     }
+
+
+async def test_definition_comparison_isolated_from_deployment_defaults(
+    db_session, monkeypatch
+):
+    from rag.eval.chinese import compare_chinese
+
+    monkeypatch.setattr(settings, "han_definition_terms_enabled", True)
+    data = Dataset(
+        [Question(question="DECnet是什么", expected_chunk_ids=["a"])],
+        [
+            Passage(chunk_id="a", content="DECnet是协议"),
+            Passage(chunk_id="b", content="它是什么"),
+        ],
+        "digest",
+    )
+    result = await compare_chinese(db_session, data, definition_terms=True)
+    assert result["enhanced"]["lexical_hit_at_50"] == 0
+    assert result["eligible_definition_queries"] == 1
+    assert result["definition"]["lexical_hit_at_50"] == 1
+    assert "simple" not in result

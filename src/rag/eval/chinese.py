@@ -12,6 +12,7 @@ from rag.domain import RetrieveRequest
 from rag.eval.dataset import Dataset, EvaluationInputError
 from rag.eval.metrics import CUTOFFS, aggregate, hit_at_k, score
 from rag.eval.runner import CharacterEncoder, seed_dataset
+from rag.retrieve.chinese import definition_term
 from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.service import RetrieveService
 from rag.retrieve.vector import VectorSearcher
@@ -41,7 +42,9 @@ def _changes(before: list[dict], after: list[dict]) -> dict:
     return result
 
 
-async def compare_chinese(session: AsyncSession, data: Dataset) -> dict:
+async def compare_chinese(
+    session: AsyncSession, data: Dataset, *, definition_terms: bool = False
+) -> dict:
     if (
         session.in_transaction()
         or not data.questions
@@ -58,13 +61,22 @@ async def compare_chinese(session: AsyncSession, data: Dataset) -> dict:
         "rerank_candidates": settings.rerank_candidates,
         "recall_k": 50,
     }
+    if definition_terms:
+        result["eligible_definition_queries"] = sum(
+            definition_term(q.question) is not None for q in data.questions
+        )
     try:
         ids = await seed_dataset(session, data, "eval", encoder, han_bigrams=True)
         result.update(await _index_sizes(session))
-        modes = ("simple", "enhanced")
+        modes = (
+            ("enhanced", "definition") if definition_terms else ("simple", "enhanced")
+        )
         searchers = {
             mode: LexicalSearcher(
-                session, stable_ties=True, han_bigrams=mode == "enhanced"
+                session,
+                stable_ties=True,
+                han_bigrams=mode != "simple",
+                definition_terms=mode == "definition",
             )
             for mode in modes
         }
@@ -96,7 +108,7 @@ async def compare_chinese(session: AsyncSession, data: Dataset) -> dict:
                 "lexical_p95_ms": round(times[ceil(0.95 * len(times)) - 1], 3),
                 "hybrid": aggregate(rows[mode]),
             }
-        result["changes"] = _changes(rows["simple"], rows["enhanced"])
+        result["changes"] = _changes(rows[modes[0]], rows[modes[1]])
         return result
     finally:
         await session.rollback()

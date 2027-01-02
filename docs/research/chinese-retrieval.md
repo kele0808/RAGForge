@@ -73,3 +73,9 @@ done
 | 词法 P95 | 1.799 ms | 4.403 ms | — |
 
 [原始报告](../../reports/chinese-holdout.json) 使用 PostgreSQL 临时表、离线字符向量、RRF 和交替执行次序，不含精排、生成或并发负载。simple 索引 245760 字节，新增索引 679936 字节。数字仅适用于本次小表。第 238 和 245 题的技术词紧接“是什么”，双字分支只有通用问法，没有技术词。先验证中英边界和退化原因，再考虑分词调整。保留按需启用，未证明业务 P95 与真实模型效果。若退化，关闭 HAN_BIGRAM_ENABLED 后重启，索引仍有写入成本。
+
+## Step 43 术语定义不能只召回“是什么”
+
+复现时 PostgreSQL simple 将 DECnet是协议 合成一个词，双字只剩“是什”和“什么”。[PostgreSQL 的前缀词项](https://www.postgresql.org/docs/16/datatype-textsearch.html#DATATYPE-TSQUERY) 可匹配词首，但 DECnet2 也会命中。相比引入上文的完整中文分词词典或重建拉丁词项索引，当前只在受限语法下利用已有 tsv，再在同一 SQL 内对原文做 ASCII 边界核验。边界复查只看存储块。硬切分可能隐藏后缀，且 ts_rank_cd 会计入同块其他前缀命中。词首不匹配、连续中英文、缩写标点和复杂版本仍可能漏召回或误排。前缀可能命中大量候选，LIMIT 不保证扫描成本。不得用词法命中证明主体适用性。
+
+运行 `uv run python scripts/evaluate_chinese.py --definition-terms --xquad-holdout /path/to/xquad.zh.json`。[同批诊断](../../reports/chinese-definition-terms.json) 只有三题触发，首位命中 507 → 509，修复第 238、245 题，没有新增首位丢失。前五和前十逐题命中不变。词法 P95 在此次交替执行中为 6.019 和 5.75 ms，不能把全体延迟差归因于三次触发，更不能与其他运行直接比较。样本已用于发现问题，不能证明泛化。只在两个开关同时开启时启用，监测术语子集精度和尾延迟，异常关闭 HAN_DEFINITION_TERMS_ENABLED 后重启，不涉及索引迁移。

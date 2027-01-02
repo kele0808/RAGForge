@@ -81,6 +81,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 40 | [40-context-budget-sweep.md](./40-context-budget-sweep.md) | 同快照多预算对照 |
 | 41 | [41-public-context-holdout.md](./41-public-context-holdout.md) | 公开段落留出复验 |
 | 42 | [42-chinese-public-comparison.md](./42-chinese-public-comparison.md) | 中文双字的公开段落对照 |
+| 43 | [43-mixed-definition-terms.md](./43-mixed-definition-terms.md) | 中英混排定义问句 |
 
 ## 依赖方向
 

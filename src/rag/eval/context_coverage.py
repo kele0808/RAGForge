@@ -140,7 +140,7 @@ async def benchmark(
         await prepare_tables(session)
         offsets, semantic_docs = await _index(session, texts, encoder)
         service = RetrieveService(
-            LexicalSearcher(session, stable_ties=True),
+            LexicalSearcher(session, stable_ties=True, definition_terms=False),
             VectorSearcher(session, encoder, stable_ties=True),
             None,
         )

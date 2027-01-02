@@ -236,6 +236,8 @@ Run `uv run alembic upgrade head` first. Migrations 0008 and 0009 install a vers
 
 Set `HAN_BIGRAM_ENABLED=true` and restart to add up to 32 overlapping Han pairs per lexical query. Exact identifier probes and access checks stay in place. The default is false. Restore it and restart before rolling back migrations. Test high-frequency terms and follow-ups on representative data before rollout.
 
+With bigrams enabled, set `HAN_DEFINITION_TERMS_ENABLED=true` and restart to trial lexical prefix retrieval with stored chunk boundary checks for single-term questions such as `DECnet是什么`. Terms immediately following Chinese text can still be missed. Disable the flag and restart to revert. Compare with `uv run python scripts/evaluate_chinese.py --definition-terms --xquad-holdout /path/to/xquad.zh.json`. Legacy CSV, query-view and context benchmarks keep this experiment off.
+
 Run `uv run --locked python scripts/evaluate_chinese.py` for paired offline measurements. Use a new `--out` path for `scripts/evaluate.py` since the CSV now records `han_bigram_enabled`. See the [contract](docs/spec/15-chinese-retrieval.md) and [measurements and tradeoffs](docs/research/chinese-retrieval.md).
 
 ## Response visibility
