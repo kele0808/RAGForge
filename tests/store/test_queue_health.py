@@ -1,42 +1,11 @@
 """Operational reports must not expose principals, objects or request data."""
 
 import json
-from uuid import uuid4
 
 from sqlalchemy import text
+from support.queue import seed
 
 from rag.store.queue_health import inspect_queue, main, needs_attention
-
-
-async def seed(db_session, states):
-    actor = uuid4()
-    await db_session.execute(
-        text("""
-        INSERT INTO principals VALUES (:actor,gen_random_uuid(),'sensitive-person',true)
-    """),
-        {"actor": actor},
-    )
-    for bucket, restricted, state, batches in states:
-        reg = uuid4()
-        await db_session.execute(
-            text("""
-            INSERT INTO ingestion_sources(id,principal_id,bucket,object_key,version_id,
-              source,raw_digest,review_digest,expires_at,evidence_only)
-            VALUES (:reg,:actor,:bucket,'sensitive-key','v1','sensitive.md',
-              repeat('b',64),repeat('c',64),now()+interval '1 hour',:restricted)
-        """),
-            {"reg": reg, "actor": actor, "bucket": bucket, "restricted": restricted},
-        )
-        await db_session.execute(
-            text("""
-            INSERT INTO ingestion_jobs(principal_id,registration_id,key_digest,state,batches,
-              lease_until,created_at)
-            VALUES (:actor,:reg,encode(sha256(uuid_send(:reg)),'hex'),:state,:batches,
-              CASE WHEN :state='running' THEN now()-interval '1 minute' END,now()-interval '2 minutes')
-        """),
-            {"reg": reg, "actor": actor, "state": state, "batches": batches},
-        )
-    await db_session.commit()
 
 
 async def test_independent_backlogs_and_actionable_exit_codes(
@@ -67,6 +36,8 @@ async def test_independent_backlogs_and_actionable_exit_codes(
         "expired": 1,
         "uncertain": 0,
         "reserved_batches": 0,
+        "cancelled_with_reservations": 0,
+        "cancelled_reserved_batches": 0,
     }
     assert needs_attention(report, 9999)
     assert await main(["--max-wait-seconds", "300"]) == 1
@@ -160,3 +131,13 @@ async def test_monitor_never_connects_with_implicit_development_credentials(
     monkeypatch.setattr(queue_health, "create_runtime_engine", factory)
     assert await main([]) == 2
     factory.assert_not_called()
+
+
+async def test_cancellation_before_dispatch_does_not_alarm(db_session):
+    await seed(
+        db_session,
+        [("sample", False, "cancelled", 0), ("other", False, "cancelled", 3)],
+    )
+    report = await inspect_queue(db_session.bind, "sample")
+    assert not needs_attention(report, 1)
+    assert report["indexed"]["cancelled_with_reservations"] == 0

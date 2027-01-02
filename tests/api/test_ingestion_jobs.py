@@ -174,6 +174,16 @@ async def test_worker_publication(
     assert await db_session.scalar(text("SELECT count(*) FROM documents")) == int(
         scenario == "success"
     )
+    if scenario == "cancelled":
+        from rag.store.queue_health import inspect_queue, needs_attention
+
+        report = await inspect_queue(db_session.bind, settings.ingestion_bucket)
+        assert needs_attention(report, 300)
+        assert report["indexed"]["cancelled_with_reservations"] == 1
+        assert report["indexed"]["cancelled_reserved_batches"] == 1
+        assert report["indexed"]["uncertain"] == 0
+        assert not await run_one(sessions, storage, model)
+        model.embeddings.create.assert_awaited_once()
     if scenario in ("wrong_version", "tampered", "parser_change"):
         model.embeddings.create.assert_not_called()
     if scenario == "success":

@@ -251,3 +251,5 @@ The [research tracker](docs/research/README.md) links 33 business questions to c
 [Evidence-only registration](docs/spec/31-evidence-only.md) skips model calls and excludes the registered copy from ordinary retrieval. Migration 0018 requires updated worker grants.
 
 [Queue health](docs/spec/32-queue-health.md) reports the two ingestion backlogs separately through a private read-only CLI.
+
+[Charge review](docs/spec/33-charge-review.md) includes cancellations after model batch reservation. Upgrade controlled ingestion deployments to migration 0019. No automatic retry or billing decision.

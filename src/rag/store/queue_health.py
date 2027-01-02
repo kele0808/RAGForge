@@ -20,7 +20,10 @@ _SNAPSHOT = text("""
         SELECT s.evidence_only, j.state, j.created_at, j.batches, j.lease_until
         FROM public.ingestion_jobs j
         JOIN public.ingestion_sources s ON s.id=j.registration_id
-        WHERE s.bucket=:bucket AND j.state IN ('queued','running','uncertain')
+        WHERE s.bucket=:bucket COLLATE "C" AND (
+            j.state IN ('queued','running','uncertain')
+            OR (j.state='cancelled' AND j.batches>0)
+        )
     )
     SELECT p.purpose,
         count(*) FILTER (WHERE state='queued') AS queued,
@@ -29,7 +32,10 @@ _SNAPSHOT = text("""
         count(*) FILTER (WHERE state='running' AND lease_until>statement_timestamp()) AS running,
         count(*) FILTER (WHERE state='running' AND lease_until<=statement_timestamp()) AS expired,
         count(*) FILTER (WHERE state='uncertain') AS uncertain,
-        coalesce(sum(batches) FILTER (WHERE state='uncertain'),0) AS reserved_batches
+        coalesce(sum(batches) FILTER (WHERE state='uncertain'),0) AS reserved_batches,
+        -- Cancellation fences publication but cannot recall a model request.
+        count(*) FILTER (WHERE state='cancelled') AS cancelled_with_reservations,
+        coalesce(sum(batches) FILTER (WHERE state='cancelled'),0) AS cancelled_reserved_batches
     FROM (VALUES (false,'indexed'),(true,'evidence_only')) p(evidence_only,purpose)
     LEFT JOIN work USING(evidence_only)
     GROUP BY p.purpose
@@ -57,6 +63,7 @@ def needs_attention(report: Report, max_wait: int) -> bool:
     return any(
         group["expired"]
         or group["uncertain"]
+        or group["cancelled_with_reservations"]
         or group["oldest_wait_seconds"] >= max_wait
         for group in report.values()
     )

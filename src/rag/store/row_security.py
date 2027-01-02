@@ -160,6 +160,12 @@ async def check_ingestion_role(engine: AsyncEngine, *, worker: bool) -> None:
                 WHERE pg_has_role(current_user,r.oid,'MEMBER')
                   AND NOT pg_has_role(current_user,r.oid,'USAGE')
               )
+              AND NOT has_function_privilege(
+                  'public.pending_ingestion_charges(text,uuid,integer)','EXECUTE')
+              AND NOT has_any_column_privilege('public.charge_reviewers','SELECT,INSERT,UPDATE')
+              AND NOT has_table_privilege('public.charge_reviewers','DELETE,TRUNCATE,TRIGGER')
+              AND NOT pg_has_role(current_user, (SELECT relowner FROM pg_catalog.pg_class
+                  WHERE oid='public.charge_reviewers'::regclass),'MEMBER')
               AND NOT has_any_column_privilege('public.ingestion_sources','INSERT,UPDATE')
               AND NOT EXISTS (
                 SELECT FROM pg_catalog.pg_attribute WHERE attrelid='public.ingestion_sources'::regclass

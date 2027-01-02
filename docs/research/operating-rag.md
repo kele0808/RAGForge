@@ -38,3 +38,9 @@ RAGForge 的 [RRF](../../src/rag/retrieve/fusion.py)按名次融合。更适合�
 当服务只允许本地处理时，仅查证入库仍可能成功，普通任务却没有可用执行者。借鉴 [Prometheus 对离线处理的建议](https://prometheus.io/docs/practices/instrumentation/#offline-processing)关注积压和滞后，结合上文 OpenTelemetry 的字段允许列表，只在应用内生成固定用途的聚合。相比逐任务追踪，无法单靠报告找到具体文件，减少了身份外泄与标签基数风险。相比仅看工作进程是否存活，可以发现进程仍在工作但某类资料未被处理。
 
 [本轮](../spec/32-queue-health.md)使用 PostgreSQL 单语句读取已提交状态，避免把同一个过期租约先算作运行中又算作过期。用列级只读授权验证更新事务提交前后两次采样。采集耗时接近语句时限或历史回执显著增加时，评估针对活跃状态的部分索引和按时间归档。暂未量化大表的采集负载。
+
+## Step 33 取消不等于没有成本
+
+[PostgreSQL 事务](https://www.postgresql.org/docs/16/tutorial-transactions.html)可以让文档和发布凭据共同回滚，无法撤销已经离开进程的外部请求。[Stripe 的幂等请求](https://docs.stripe.com/api/idempotent_requests)由接收端保存首次请求结果，适合对支持该契约的服务安全重试。当前检索项目的上传键只约束本地任务，不能据此推断模型供应商也提供相同保证。沿用 [OpenTelemetry 的低基数指标思路](https://opentelemetry.io/docs/specs/otel/metrics/sdk/#cardinality-limits)，把任务明细留在独立的受控查询里。
+
+[真实取消流程](../../tests/api/test_ingestion_jobs.py)在模拟嵌入调用期间取消，旧监控显示正常，修复后触发告警且不会再调用模型。相比所有取消都报警，排除了零预留的取消。相比只按已确认的供应商用量计费，保留了响应丢失的风险，代价是可能包含已预留但未发出的请求。若供应商、企业网关或账务系统能提供可验证的逐批关联凭据，再评估自动核对。当前不能证明每批实际收费。

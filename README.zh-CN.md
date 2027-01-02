@@ -251,3 +251,5 @@ SEMANTIC_CHUNKING=true uv run --locked python scripts/evaluate_context.py
 [仅查证登记](docs/spec/31-evidence-only.md)跳过模型调用，普通检索不能读取这份副本。升级至 0018 时需更新工作进程授权。
 
 [队列监控](docs/spec/32-queue-health.md)通过私有只读命令分别统计普通入库和仅查证任务的积压。
+
+[费用核对](docs/spec/33-charge-review.md)覆盖已预留模型批次后取消的任务。受控入库部署需迁移至 0019。系统不自动重试或判定扣费。

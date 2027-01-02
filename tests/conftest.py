@@ -95,7 +95,16 @@ def reviewed_url(_migrated_test_db):
 
 @pytest.fixture(scope="session")
 def publisher_url(_migrated_test_db):
-    yield from _runtime_login(worker=False, publisher=True)
+    yield from _runtime_login(
+        worker=False, execute="public.issue_policy(uuid,bigint,uuid,jsonb,text)"
+    )
+
+
+@pytest.fixture(scope="session")
+def billing_url(_migrated_test_db):
+    yield from _runtime_login(
+        worker=False, execute="public.pending_ingestion_charges(text,uuid,integer)"
+    )
 
 
 @pytest.fixture(scope="session")
@@ -107,7 +116,7 @@ def _runtime_login(
     *,
     worker: bool,
     reviewed: bool = False,
-    publisher: bool = False,
+    execute: str | None = None,
     monitor: bool = False,
 ):
     """Exercise the actual runtime privileges on disposable logins."""
@@ -139,11 +148,11 @@ def _runtime_login(
                 )
                 yield _TEST_DB_URL.replace("rag:rag@", f"{name}:{password}@")
                 return
-            if publisher:
+            if execute:
                 conn.execute(
-                    sql.SQL(
-                        "GRANT EXECUTE ON FUNCTION public.issue_policy(uuid,bigint,uuid,jsonb,text) TO {}"
-                    ).format(role)
+                    sql.SQL("GRANT EXECUTE ON FUNCTION {} TO {}").format(
+                        sql.SQL(execute), role
+                    )
                 )
                 yield _TEST_DB_URL.replace("rag:rag@", f"{name}:{password}@")
                 return
