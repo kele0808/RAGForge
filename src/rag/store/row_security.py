@@ -162,6 +162,12 @@ async def check_ingestion_role(engine: AsyncEngine, *, worker: bool) -> None:
               )
               AND NOT has_function_privilege(
                   'public.pending_ingestion_charges(text,uuid,integer)','EXECUTE')
+              AND NOT has_function_privilege('public.ingestion_charge_batches(text,uuid)','EXECUTE')
+              AND EXISTS (
+                  SELECT FROM pg_catalog.pg_trigger
+                  WHERE tgrelid='public.ingestion_jobs'::regclass AND tgname='append_batch_reference'
+                    AND tgfoid='public.append_batch_reference()'::regprocedure AND tgenabled IN ('O','A')
+              )
               AND NOT has_any_column_privilege('public.charge_reviewers','SELECT,INSERT,UPDATE')
               AND NOT has_table_privilege('public.charge_reviewers','DELETE,TRUNCATE,TRIGGER')
               AND NOT pg_has_role(current_user, (SELECT relowner FROM pg_catalog.pg_class

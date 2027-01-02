@@ -103,7 +103,8 @@ def publisher_url(_migrated_test_db):
 @pytest.fixture(scope="session")
 def billing_url(_migrated_test_db):
     yield from _runtime_login(
-        worker=False, execute="public.pending_ingestion_charges(text,uuid,integer)"
+        worker=False,
+        execute="public.pending_ingestion_charges(text,uuid,integer), public.ingestion_charge_batches(text,uuid)",
     )
 
 

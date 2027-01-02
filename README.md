@@ -253,3 +253,5 @@ The [research tracker](docs/research/README.md) links 33 business questions to c
 [Queue health](docs/spec/32-queue-health.md) reports the two ingestion backlogs separately through a private read-only CLI.
 
 [Charge review](docs/spec/33-charge-review.md) includes cancellations after model batch reservation. Upgrade controlled ingestion deployments to migration 0019. No automatic retry or billing decision.
+
+[Batch correlation](docs/spec/34-batch-correlation.md) links asynchronous reservations to local model usage events. Upgrade controlled ingestion deployments to migration 0020.

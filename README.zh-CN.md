@@ -253,3 +253,5 @@ SEMANTIC_CHUNKING=true uv run --locked python scripts/evaluate_context.py
 [队列监控](docs/spec/32-queue-health.md)通过私有只读命令分别统计普通入库和仅查证任务的积压。
 
 [费用核对](docs/spec/33-charge-review.md)覆盖已预留模型批次后取消的任务。受控入库部署需迁移至 0019。系统不自动重试或判定扣费。
+
+[逐批核对](docs/spec/34-batch-correlation.md)将异步预留与本地用量日志关联。受控入库部署需升级至 0020。

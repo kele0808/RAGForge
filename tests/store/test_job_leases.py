@@ -160,3 +160,37 @@ async def test_registration_is_immutable_even_for_reviewer(db_session, pending):
             await db_session.execute(
                 text("UPDATE ingestion_sources SET revoked_at=NULL")
             )
+
+
+async def test_batch_reference_cannot_be_replaced_or_rewound(db_session, pending):
+    from sqlalchemy.exc import DBAPIError
+
+    lease = await claim_job(db_session)
+    first = await authorize_batch(db_session, lease)
+    assert first is not None
+    for change in ["batches=0", "batches=3", "batch_refs=ARRAY[gen_random_uuid()]"]:
+        with pytest.raises(DBAPIError):
+            async with db_session.begin():
+                await db_session.execute(text(f"UPDATE ingestion_jobs SET {change}"))
+    assert await db_session.scalar(text("SELECT batch_refs FROM ingestion_jobs")) == [
+        first
+    ]
+
+
+async def test_batch_reservation_and_reference_roll_back_together(db_session, pending):
+    lease = await claim_job(db_session)
+    async with db_session.begin():
+        async with db_session.begin_nested() as savepoint:
+            rolled_back = await db_session.scalar(
+                text("""
+                UPDATE ingestion_jobs SET batches=batches+1 RETURNING batch_refs[batches]
+            """)
+            )
+            assert rolled_back is not None
+            await savepoint.rollback()
+        assert (
+            await db_session.execute(
+                text("SELECT batches,batch_refs FROM ingestion_jobs")
+            )
+        ).one() == (0, [])
+    assert await authorize_batch(db_session, lease) != rolled_back

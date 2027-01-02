@@ -112,3 +112,20 @@ async def test_vector_must_fit_pgvector(value):
         await Embedder(client, MODEL, DIM, purpose="document_embedding").embed_text(
             ["a"]
         )
+
+
+async def test_falsey_authorization_callback_cannot_be_skipped():
+    class Guard:
+        def __bool__(self):
+            return False
+
+        async def __call__(self):
+            raise PermissionError("Access revoked")
+
+    client = SimpleNamespace(embeddings=FakeEmbeddings())
+    embedder = Embedder(
+        client, MODEL, DIM, purpose="document_embedding", before_batch=Guard()
+    )
+    with pytest.raises(PermissionError, match="Access revoked"):
+        await embedder.embed_text(["secret"])
+    assert not client.embeddings.calls

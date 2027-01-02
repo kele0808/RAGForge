@@ -121,21 +121,23 @@ async def source_for(session: AsyncSession, lease: Lease) -> ApprovedSource:
         return approved
 
 
-async def authorize_batch(session: AsyncSession, lease: Lease) -> None:
+async def authorize_batch(session: AsyncSession, lease: Lease) -> UUID:
     """Durably reserve one dispatch before leaving the database transaction."""
     async with session.begin():
         if (await _approval(session, lease)).evidence_only:
             raise LeaseLost
-        if not await session.scalar(
+        reference = await session.scalar(
             text(f"""
             UPDATE public.ingestion_jobs SET batches=batches+1
             WHERE {_FENCE} AND batches<16
             AND EXISTS (SELECT FROM public.principals WHERE id=:actor AND active)
-            RETURNING true
+            RETURNING batch_refs[batches]
         """),
             lease.params(),
-        ):
+        )
+        if reference is None:
             raise LeaseLost
+        return reference
 
 
 async def publish(

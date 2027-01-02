@@ -300,3 +300,63 @@ async def test_storage_outage_preserves_unpaid_attempt(
     receipt = await http.get("/ingestion-jobs/" + accepted.json()["job_id"])
     assert receipt.json()["state"] == "running"
     model.embeddings.create.assert_not_called()
+
+
+async def test_batch_traces_survive_later_timeout(
+    documents,
+    directory,
+    db_session,
+    register_source,
+    worker_engine,
+    mock_model_permissions,
+    caplog,
+    monkeypatch,
+):
+    from io import BytesIO
+    from unittest.mock import Mock
+
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from rag.ingest.job_worker import run_one
+
+    http, model = documents
+    monkeypatch.setattr(settings, "semantic_chunking", False)
+    caplog.set_level("INFO", logger="rag.providers.usage")
+    content = "\n".join(f"# Private section {i}\nsecret" for i in range(65))
+    reg = await register_source(directory["alice"], content)
+    accepted = await http.post("/ingestion-jobs", json={"registration_id": str(reg)})
+    path = "/ingestion-jobs/" + accepted.json()["job_id"]
+    raw = content.encode()
+    storage = Mock()
+    storage.get_object.return_value = {
+        "Body": BytesIO(raw),
+        "ContentLength": len(raw),
+        "VersionId": "v1",
+    }
+    original = model.embeddings.create.side_effect
+    committed = []
+
+    async def send(*, model, input):
+        # A separate connection must see the reservation before the SDK call.
+        refs = await db_session.scalar(text("SELECT batch_refs FROM ingestion_jobs"))
+        await db_session.commit()
+        committed.append([ref.hex for ref in refs])
+        if len(committed) == 2:
+            raise TimeoutError
+        return await original(model=model, input=input)
+
+    model.embeddings.create.side_effect = send
+    assert await run_one(async_sessionmaker(worker_engine), storage, model)
+    assert len(committed) == 2
+    first, second = committed[1]
+    assert first != second and committed[0] == [first]
+    events = [r.getMessage() for r in caplog.records if r.name == "rag.providers.usage"]
+    assert len(events) == 2
+    assert f"request_id={first} " in events[0] and "result=returned" in events[0]
+    assert f"request_id={second} " in events[1] and "result=timeout" in events[1]
+    receipt = await http.get(path)
+    assert receipt.json()["state"] == "uncertain"
+    assert first not in receipt.text and second not in receipt.text
+    for value in ("secret", "Private section", str(reg), accepted.json()["job_id"]):
+        assert value not in "\n".join(events)

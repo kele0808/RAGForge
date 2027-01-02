@@ -115,6 +115,7 @@ async def test_other_logins_have_no_charge_listing_privilege(
     [
         "EXECUTE ON FUNCTION public.pending_ingestion_charges(text,uuid,integer)",
         "INSERT(login) ON public.charge_reviewers",
+        "EXECUTE ON FUNCTION public.ingestion_charge_batches(text,uuid)",
     ],
 )
 async def test_worker_cannot_also_administer_charge_review(
@@ -143,5 +144,82 @@ async def test_charge_listing_rejects_pinned_snapshots(billing_url, isolation):
     try:
         with pytest.raises(DBAPIError, match="READ COMMITTED"):
             await page(engine)
+        async with engine.connect() as conn:
+            with pytest.raises(DBAPIError, match="READ COMMITTED"):
+                await conn.execute(
+                    text(
+                        "SELECT * FROM public.ingestion_charge_batches('sample',gen_random_uuid())"
+                    )
+                )
+    finally:
+        await engine.dispose()
+
+
+async def test_batch_lookup_respects_state_scope_and_missing_history(
+    db_session, billing_url
+):
+    await seed(
+        db_session,
+        [
+            ("sample", False, "cancelled", 2),
+            ("sample", False, "running", 0),
+            ("other", False, "uncertain", 1),
+        ],
+    )
+    ids = dict(
+        (await db_session.execute(text("SELECT state,id FROM ingestion_jobs"))).all()
+    )
+    engine = create_async_engine(billing_url)
+    login = make_url(billing_url).username
+
+    async def lookup(state, bucket="sample"):
+        async with engine.connect() as conn:
+            return (
+                await conn.execute(
+                    text("SELECT * FROM public.ingestion_charge_batches(:bucket,:job)"),
+                    {"bucket": bucket, "job": ids[state]},
+                )
+            ).all()
+
+    try:
+        assert not await lookup("cancelled")
+        await db_session.execute(
+            text("""
+           INSERT INTO charge_reviewers SELECT 'sample',rolname,oid FROM pg_roles WHERE rolname=:login
+        """),
+            {"login": login},
+        )
+        await db_session.commit()
+        assert await lookup("cancelled") == [(1, None), (2, None)]
+        assert not await lookup("uncertain", "other")
+        assert not await lookup("uncertain", "sample")
+        assert not await lookup("running")
+        await db_session.execute(
+            text(
+                "UPDATE ingestion_jobs SET lease_until=now()+interval '1 hour' WHERE state='running'"
+            )
+        )
+        ref = await db_session.scalar(
+            text(
+                "UPDATE ingestion_jobs SET batches=1 WHERE state='running' RETURNING batch_refs[1]"
+            )
+        )
+        await db_session.commit()
+        assert not await lookup("running")
+        await db_session.execute(
+            text(
+                "UPDATE ingestion_jobs SET state='uncertain',lease_until=NULL WHERE state='running'"
+            )
+        )
+        await db_session.commit()
+        assert await lookup("running") == [(1, ref.hex)]
+    finally:
+        await db_session.execute(
+            text("DELETE FROM charge_reviewers WHERE login=:login"), {"login": login}
+        )
+        await db_session.commit()
+        await engine.dispose()
+    try:
+        assert not await lookup("running")
     finally:
         await engine.dispose()

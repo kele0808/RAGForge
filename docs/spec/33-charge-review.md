@@ -44,3 +44,5 @@ DELETE FROM public.charge_reviewers WHERE bucket=:'bucket' AND login='rag_billin
 REVOKE EXECUTE ON FUNCTION public.pending_ingestion_charges(text,uuid,integer)
     FROM rag_billing_reader;
 ```
+
+待核对任务可按 [Step 34](34-batch-correlation.md) 另行授权查询逐批本地调用编号。

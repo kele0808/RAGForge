@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from typing import get_args
+from uuid import UUID
 
 from openai import AsyncOpenAI
 
@@ -25,7 +26,7 @@ class Embedder:
         *,
         request_id: str | None = None,
         purpose: EmbeddingPurpose,
-        before_batch: Callable[[], Awaitable[None]] | None = None,
+        before_batch: Callable[[], Awaitable[UUID | None]] | None = None,
     ) -> None:
         # A chat grant must never authorize embedding, even for direct callers.
         if purpose not in get_args(EmbeddingPurpose):
@@ -44,12 +45,14 @@ class Embedder:
         vectors = []
         for start in range(0, len(texts), _BATCH_SIZE):
             batch = texts[start : start + _BATCH_SIZE]
-            if self._before_batch is not None:
-                await self._before_batch()
+            # Keep the receipt local to this batch, even on concurrent calls.
+            reference = (
+                await self._before_batch() if self._before_batch is not None else None
+            )
             response = await invoke_model(
                 self._purpose,
                 self.client.embeddings.create,
-                request_id=self.request_id,
+                request_id=reference.hex if reference is not None else self.request_id,
                 model=self.model,
                 input=batch,
             )

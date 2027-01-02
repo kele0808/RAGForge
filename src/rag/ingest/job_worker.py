@@ -117,6 +117,9 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
+    # Enable only our sanitized usage events, never SDK payload diagnostics.
+    logging.basicConfig(level=logging.WARNING)
+    logging.getLogger("rag.providers.usage").setLevel(logging.INFO)
     try:
         asyncio.run(main())
     except Exception:

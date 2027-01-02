@@ -234,3 +234,25 @@ async def test_restricted_registration_prevents_schema_rollback(
         async with db_session.begin():
             await db_session.run_sync(downgrade)
     assert await db_session.scalar(text("SELECT evidence_only FROM ingestion_sources"))
+
+
+async def test_evidence_only_has_no_batch_references(
+    documents, directory, register_source, worker, db_session
+):
+    http, _ = documents
+    reg = await register_source(directory["alice"], evidence_only=True)
+    assert (
+        await http.post("/ingestion-jobs", json={"registration_id": str(reg)})
+    ).status_code == 202
+    storage = Mock()
+    storage.get_object.return_value = {
+        "Body": BytesIO(b"approved"),
+        "ContentLength": 8,
+        "VersionId": "v1",
+    }
+    assert await run_one(worker, storage, None)
+    assert (
+        await db_session.execute(
+            text("SELECT state,batches,batch_refs FROM ingestion_jobs")
+        )
+    ).one() == ("ready", 0, [])

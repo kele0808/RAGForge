@@ -44,3 +44,9 @@ RAGForge 的 [RRF](../../src/rag/retrieve/fusion.py)按名次融合。更适合�
 [PostgreSQL 事务](https://www.postgresql.org/docs/16/tutorial-transactions.html)可以让文档和发布凭据共同回滚，无法撤销已经离开进程的外部请求。[Stripe 的幂等请求](https://docs.stripe.com/api/idempotent_requests)由接收端保存首次请求结果，适合对支持该契约的服务安全重试。当前检索项目的上传键只约束本地任务，不能据此推断模型供应商也提供相同保证。沿用 [OpenTelemetry 的低基数指标思路](https://opentelemetry.io/docs/specs/otel/metrics/sdk/#cardinality-limits)，把任务明细留在独立的受控查询里。
 
 [真实取消流程](../../tests/api/test_ingestion_jobs.py)在模拟嵌入调用期间取消，旧监控显示正常，修复后触发告警且不会再调用模型。相比所有取消都报警，排除了零预留的取消。相比只按已确认的供应商用量计费，保留了响应丢失的风险，代价是可能包含已预留但未发出的请求。若供应商、企业网关或账务系统能提供可验证的逐批关联凭据，再评估自动核对。当前不能证明每批实际收费。
+
+## Step 34 为什么在预留时分配编号
+
+[OpenTelemetry 日志模型](https://opentelemetry.io/docs/specs/otel/logs/data-model/#trace-context-fields)将日志关联到具体操作。沿用关联思路，避免在请求参数中传播内部业务标识。[OpenAI Python SDK](https://github.com/openai/openai-python#request-ids)提供响应请求编号，但未收到响应时不保证能取得编号，且当前计量不保存供应商标识。依据 [PostgreSQL RETURNING](https://www.postgresql.org/docs/16/dml-returning.html)，同一语句能读取触发器生成的值，避免额外查询和并发时查错最后一条记录。
+
+本项目在任一模型请求发出前持久化预留编号，日志侧保留成功、失败或超时结果。两者可以一一查找，不能证明供应商扣款。16 批上限让数组大小有界，节省独立表与额外写入。若需要按时间跨任务查找、逐批状态变化或独立保留周期，再评估单独的事件表。[回归](../../tests/api/test_ingestion_jobs.py)用模拟调用验证 65 段文档第二批超时，保留第一批成功记录，未对接真实账单。
