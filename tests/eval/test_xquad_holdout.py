@@ -53,3 +53,39 @@ def test_wrong_revision_fails_before_json_or_database(tmp_path):
     with pytest.raises(EvaluationInputError, match="digest") as exc:
         load_holdout(path)
     assert "sensitive" not in str(exc.value)
+
+
+def test_retrieval_dataset_keeps_paragraphs_and_labels_aligned():
+    from rag.eval.xquad import retrieval_partition
+
+    raw = paragraphs()
+    raw[5]["context"] += "\n\n内部段落"
+    raw[6]["qas"][0]["question"] = raw[7]["qas"][0]["question"]
+    dataset = retrieval_partition(raw)
+    docs, cases = partition(raw)
+    assert len(dataset.passages) == 10
+    assert dataset.passages[0].content.endswith("内部段落")
+    assert len(dataset.questions) == len(cases) == 8
+    for q, (text, span) in zip(dataset.questions, cases, strict=True):
+        assert q.question == text
+        source = next(
+            p for p in dataset.passages if p.chunk_id == q.expected_chunk_ids[0]
+        )
+        assert source.content == raw[int(q.notes)]["context"].strip()
+        assert source.content in docs[int(span.source)]
+
+
+def test_normalized_holdout_fingerprint_matches_standard_loader(tmp_path):
+    from rag.eval.dataset import load_dataset
+    from rag.eval.xquad import retrieval_partition
+
+    data = retrieval_partition(paragraphs())
+    assert [p.chunk_id for p in data.passages] == [
+        f"xquad-zh-{i:03d}" for i in [5, 6, 7, 8, 9, 15, 16, 17, 18, 19]
+    ]
+    questions, passages = tmp_path / "q", tmp_path / "p"
+    for path, rows in [(questions, data.questions), (passages, data.passages)]:
+        path.write_bytes(
+            b"".join(row.model_dump_json().encode() + b"\n" for row in rows)
+        )
+    assert load_dataset(questions, passages) == data
