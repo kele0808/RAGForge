@@ -59,7 +59,10 @@ def completion(content):
     )
 
 
-async def test_revoke_during_generation(share, documents, db_session, monkeypatch):
+async def test_revoke_during_generation(
+    share, documents, db_session, monkeypatch, caplog
+):
+    caplog.set_level("INFO", logger="rag.api.boundary")
     http, model = documents
     monkeypatch.setattr(settings, "department_sharing_enabled", True)
 
@@ -76,6 +79,8 @@ async def test_revoke_during_generation(share, documents, db_session, monkeypatc
     model.chat.completions.create.assert_awaited_once()
     assert response.json()["status"] == "no_evidence"
     assert "private policy" not in response.text
+    assert "snapshot=mismatch" in caplog.text
+    assert "snapshot=" not in response.text
     assert (await search(http)).json()["hits"] == []
 
 
@@ -183,6 +188,11 @@ async def test_online_scan_diagnostics(share, documents, monkeypatch, caplog):
         assert "short_routes=1" in line
         assert "rerank=skipped" in line and "retrieval_ms=" in line
         assert "distinct_passages=" in line
+        if status == "hits":
+            assert "packing=" not in line
+        else:
+            assert "packing=empty" in line and "snapshot=skipped" in line
+            assert "context_groups=0 context_chunks=0 context_bytes=0" in line
         for private in (
             "sensitive-phrase",
             "private policy",
@@ -191,3 +201,37 @@ async def test_online_scan_diagnostics(share, documents, monkeypatch, caplog):
             str(share["doc"]),
         ):
             assert private not in line
+
+
+async def test_chat_log_distinguishes_identical_refusals(
+    share, documents, monkeypatch, caplog
+):
+    import asyncio
+
+    monkeypatch.setattr(settings, "department_sharing_enabled", True)
+    http, model = documents
+    model.chat.completions.create.return_value = completion('{"selections":[]}')
+    caplog.set_level("INFO", logger="rag.api.boundary")
+
+    async def ask(question):
+        return await http.post("/chat", headers=READER, json={"question": question})
+
+    missing, abstained = await asyncio.gather(ask("AX-099"), ask("policy"))
+    monkeypatch.setattr(settings, "context_max_bytes", 1)
+    limited = await ask("policy")
+    for response, reason in [
+        (missing, "missing_targets"),
+        (abstained, "greedy"),
+        (limited, "budget"),
+    ]:
+        assert response.json()["status"] == "no_evidence"
+        lines = [
+            r.getMessage()
+            for r in caplog.records
+            if response.headers["x-request-id"] in r.getMessage()
+        ]
+        assert len(lines) == 1
+        assert f"packing={reason}" in lines[0] and "snapshot=skipped" in lines[0]
+        assert "context_groups=1" in lines[0]
+        assert "AX-099" not in lines[0] and "policy" not in lines[0]
+    model.chat.completions.create.assert_awaited_once()

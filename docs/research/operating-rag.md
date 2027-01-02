@@ -50,3 +50,9 @@ RAGForge 的 [RRF](../../src/rag/retrieve/fusion.py)按名次融合。更适合�
 [OpenTelemetry 日志模型](https://opentelemetry.io/docs/specs/otel/logs/data-model/#trace-context-fields)将日志关联到具体操作。沿用关联思路，避免在请求参数中传播内部业务标识。[OpenAI Python SDK](https://github.com/openai/openai-python#request-ids)提供响应请求编号，但未收到响应时不保证能取得编号，且当前计量不保存供应商标识。依据 [PostgreSQL RETURNING](https://www.postgresql.org/docs/16/dml-returning.html)，同一语句能读取触发器生成的值，避免额外查询和并发时查错最后一条记录。
 
 本项目在任一模型请求发出前持久化预留编号，日志侧保留成功、失败或超时结果。两者可以一一查找，不能证明供应商扣款。16 批上限让数组大小有界，节省独立表与额外写入。若需要按时间跨任务查找、逐批状态变化或独立保留周期，再评估单独的事件表。[回归](../../tests/api/test_ingestion_jobs.py)用模拟调用验证 65 段文档第二批超时，保留第一批成功记录，未对接真实账单。
+
+## Step 37 同一种拒答的不同原因
+
+沿用上文 RAGFlow 分阶段观察和 OpenTelemetry 属性白名单思路。由 [QA 层](../../src/rag/qa/diagnostics.py) 在已有权限检查后记录操作结果，[HTTP 边界](../../src/rag/api/boundary.py) 只拼接固定状态和计数。比保存所有候选更难复盘具体名次，但日志无须保存问题、资料、目标或身份。拒答诊断在必要时重新遍历可读组，不做额外检索和推理。
+
+[并发 HTTP 对照](../../tests/api/test_department_sharing.py) 中缺目标、预算不足、模型空选三次请求均返回 no_evidence，诊断能区分三者，仅模型空选调用了一次生成。另覆盖生成期间撤权与无证据。[图回归](../../tests/qa/test_multi_turn_acl.py) 复查实际替换后的块、超时及成功路径。仍需在隔离环境核算观测开销和日志保留量。日志含字节数和请求号，应按受限运维数据管理。可将 rag.api.boundary 日志级别调至 WARNING 停止 INFO 输出，同时失去请求摘要。此处未部署独立采集服务。

@@ -117,6 +117,9 @@ async def test_compatible_output_requires_only_the_packed_context(monkeypatch):
 
 async def test_repacked_context_is_rechecked_before_disclosure(monkeypatch):
     from rag.generate.context import pack_context
+    from rag.qa.diagnostics import ChatTrace
+
+    trace = ChatTrace()
 
     monkeypatch.setattr(settings, "context_repack_targets", True)
 
@@ -138,6 +141,7 @@ async def test_repacked_context_is_rechecked_before_disclosure(monkeypatch):
     result = await run_rag(
         user_id="alice",
         question=q,
+        trace=trace,
         retriever=retriever,
         context_reader=reader,
         generator=AnswerGenerator(model),
@@ -145,3 +149,65 @@ async def test_repacked_context_is_rechecked_before_disclosure(monkeypatch):
     model.chat.completions.create.assert_awaited_once()
     reader.matches_snapshot.assert_awaited_once_with(tuple(chunks[1:]), user_id="alice")
     assert result.status == "no_evidence" and not result.citations
+    assert trace.packing == "repacked" and trace.snapshot == "mismatch"
+
+
+@pytest.mark.parametrize("fail", [True, False])
+async def test_snapshot_diagnostics_never_mask_errors(fail):
+    from rag.qa.diagnostics import ChatTrace
+
+    trace = ChatTrace()
+    used = ChunkHit("secret", "doc", "private", "policy", None, 0.8)
+    reader = AsyncMock()
+    reader.expand.return_value = [[used]]
+    if fail:
+        reader.matches_snapshot.side_effect = TimeoutError("private")
+    else:
+        reader.matches_snapshot.return_value = True
+    retriever = AsyncMock()
+    retriever.retrieve.return_value = [used]
+    request = run_rag(
+        user_id="alice",
+        question="policy",
+        trace=trace,
+        retriever=retriever,
+        context_reader=reader,
+        generator=AnswerGenerator(_model('{"selections":[{"n":1,"unit":1}]}')),
+    )
+    if fail:
+        with pytest.raises(TimeoutError):
+            await request
+        assert trace.snapshot == "pending"
+    else:
+        assert (await request).status == "extracted"
+        assert trace.snapshot == "match"
+    assert trace.packing == "greedy"
+    assert trace.groups == trace.chunks == 1 and trace.input_bytes > 0
+    for value in ("secret", "private", "policy", "alice"):
+        assert value not in repr(trace)
+
+
+async def test_budget_trace_counts_partial_pack_without_generation(monkeypatch):
+    from rag.qa.diagnostics import ChatTrace
+
+    monkeypatch.setattr(settings, "context_max_bytes", 2048)
+    trace = ChatTrace()
+    other = ChunkHit("1", "doc", "AX-010", "private", None, 0.8)
+    target = ChunkHit("2", "doc", "AX-01 " + "例外" * 500, "private", None, 0.7)
+    reader = AsyncMock()
+    reader.expand.return_value = [[other], [target]]
+    retriever = AsyncMock()
+    retriever.retrieve.return_value = [other, target]
+    model = _model('{"selections":[]}')
+    result = await run_rag(
+        user_id="alice",
+        question="AX-01",
+        trace=trace,
+        retriever=retriever,
+        context_reader=reader,
+        generator=AnswerGenerator(model),
+    )
+    assert result.status == "no_evidence"
+    model.chat.completions.create.assert_not_awaited()
+    assert trace.packing == "budget" and trace.snapshot == "skipped"
+    assert trace.groups == 2 and trace.chunks == 1 and 0 < trace.input_bytes <= 2048

@@ -1,6 +1,6 @@
 """Use the same serialized evidence budget for offline measurement and generation."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import product
 
 from openai.types.chat import ChatCompletionMessageParam
@@ -18,6 +18,7 @@ class PackedContext:
     index: EvidenceIndex
     messages: list[ChatCompletionMessageParam]
     input_bytes: int
+    repacked: bool = False
 
 
 def pack_context(
@@ -84,5 +85,5 @@ def pack_context(
             continue
         candidate = render(tuple(hit for group, _, _ in chosen for hit in group))
         if candidate.input_bytes <= limit and candidate.index.covers(required):
-            return candidate
+            return replace(candidate, repacked=True)
     return packed

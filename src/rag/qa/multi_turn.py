@@ -19,6 +19,7 @@ from rag.generate.answer import AnswerGenerator
 from rag.generate.citations import no_evidence
 from rag.generate.context import pack_context
 from rag.generate.rewrite import Conversation, Turn, select_reference
+from rag.qa.diagnostics import ChatTrace
 from rag.qa.state import GraphInput, GraphOutput, RAGState, RequestContext
 from rag.retrieve.context import ContextReader
 from rag.retrieve.service import RetrieveService
@@ -65,27 +66,34 @@ async def _generate(state: RAGState, runtime: Runtime[RequestContext]) -> GraphO
     question = state["conversation"].question
     reference = state["reference"]
     if ctx.context_reader is not None:
+        required = targets(question, reference) if ctx.generator.strict else ()
         groups = await ctx.context_reader.expand(
             state["hits"],
             user_id=ctx.user_id,
-            verify_identifiers=ctx.generator.strict
-            and bool(targets(question, reference)),
+            verify_identifiers=bool(required),
         )
         packed = pack_context(
             question, groups, strict=ctx.generator.strict, reference=reference
         )
+        if ctx.trace is not None:
+            ctx.trace.record_context(groups, packed, required)
         answer = await ctx.generator.generate_packed(
             question, packed, reference=reference
         )
         # Uncited context can influence selection. Skipped groups cannot.
-        if (
-            packed is not None
-            and answer.status in (AnswerStatus.EXTRACTED, AnswerStatus.UNVERIFIED)
-            and not await ctx.context_reader.matches_snapshot(
+        if packed is not None and answer.status in (
+            AnswerStatus.EXTRACTED,
+            AnswerStatus.UNVERIFIED,
+        ):
+            if ctx.trace is not None:
+                ctx.trace.snapshot = "pending"
+            matches = await ctx.context_reader.matches_snapshot(
                 packed.chunks, user_id=ctx.user_id
             )
-        ):
-            answer = no_evidence()
+            if ctx.trace is not None:
+                ctx.trace.snapshot = "match" if matches else "mismatch"
+            if not matches:
+                answer = no_evidence()
     else:
         # Standalone callers may inject non-SQL retrievers without a parent store.
         answer = await ctx.generator.generate(
@@ -127,6 +135,7 @@ async def run_rag(
     rewrite_client: AsyncOpenAI | None = None,
     context_reader: ContextReader | None = None,
     request_id: str | None = None,
+    trace: ChatTrace | None = None,
 ) -> Answer:
     """Call with authenticated identity and history authorized for this request."""
     if (
@@ -136,7 +145,7 @@ async def run_rag(
     ):
         raise ValueError("user_id is required")
     context = RequestContext(
-        user_id, retriever, generator, rewrite_client, context_reader, request_id
+        user_id, retriever, generator, rewrite_client, context_reader, request_id, trace
     )
     # Validate and copy caller-owned messages before LangGraph schedules any nodes.
     conversation = Conversation(

@@ -15,6 +15,7 @@ from rag.generate.rewrite import Turn
 from rag.ingest.pipeline import IngestPipeline
 from rag.providers.embeddings import Embedder
 from rag.qa import run_rag
+from rag.qa.diagnostics import ChatTrace
 from rag.retrieve.context import ContextReader
 from rag.retrieve.lexical import LexicalSearcher
 from rag.retrieve.service import RetrievalTrace, RetrieveService
@@ -102,8 +103,10 @@ async def get_graph_runner(
     service: Annotated[RetrieveService, Depends(get_retrieve_service)],
     client: Annotated[AsyncOpenAI, Depends(get_client)],
 ) -> GraphRunner:
+    request.state.chat_trace = ChatTrace()
     return partial(
         run_rag,
+        trace=request.state.chat_trace,
         retriever=service,
         request_id=request.state.request_id,
         generator=AnswerGenerator(

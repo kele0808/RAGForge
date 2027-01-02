@@ -25,6 +25,14 @@ def _diagnostics(request: Request) -> str:
     trace = getattr(request.state, "retrieval", None)
     if trace is None:
         return ""
+    chat = getattr(request.state, "chat_trace", None)
+    context = ""
+    if chat is not None:
+        context = (
+            f" packing={chat.packing} snapshot={chat.snapshot}"
+            f" context_groups={chat.groups} context_chunks={chat.chunks}"
+            f" context_bytes={chat.input_bytes}"
+        )
     paths = ",".join(request.state.scan_paths) or "none"
     return (
         f" outcome={getattr(request.state, 'outcome', 'unfinished')}"
@@ -33,7 +41,7 @@ def _diagnostics(request: Request) -> str:
         f" short_routes={trace.short_routes} lexical_hits={trace.lexical_hits}"
         f" vector_hits={trace.vector_hits} fused_hits={trace.fused_hits}"
         f" distinct_passages={trace.distinct_passages}"
-        f" rerank={trace.rerank}"
+        f" rerank={trace.rerank}{context}"
     )
 
 
