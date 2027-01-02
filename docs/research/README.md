@@ -1,6 +1,6 @@
 # 研究落地与实施顺序
 
-[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 34 批次关联](../spec/34-batch-correlation.md)
+[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 35 精排分数复用](../spec/35-rerank-score-reuse.md)
 
 题号对应业务问题，覆盖表示已评估，不能说明功能全部可用。状态只描述证据列中的交付范围。每次改动先找相关行，复核研究结论、适用条件、对照实现和未解决风险。评审时同步更新代码、测试、限制与下一步。模型、授权、数据分布或费用变化也触发重评。
 
@@ -15,7 +15,7 @@
 
 | 研究 | 状态 | 题号 | 已有证据或设计依据 | 剩余工作与重评条件 |
 | --- | --- | --- | --- | --- |
-| [有限候选精排](cross-encoder-rerank.md) | 部分落地 | 5,6 | [Step 7](../spec/07-rerank.md) · [限流与回退](../../src/rag/retrieve/service.py) · [测试](../../tests/retrieve/test_service.py) | 生产负载下核对超时后占槽、满载回退和长尾，未校准前不调并发 |
+| [有限候选精排](cross-encoder-rerank.md) | 部分落地 | 5,6,28 | [同请求评分复用](../../src/rag/retrieve/rerank.py) · [评分对照](../../tests/retrieve/test_rerank.py) · [Step 7](../spec/07-rerank.md) · [限流与回退](../../src/rag/retrieve/service.py) · [测试](../../tests/retrieve/test_service.py) | 生产负载下核对超时后占槽、满载回退和长尾，未校准前不调并发 |
 | [可核验引文](extractive-citations.md) | 部分落地 | 9,10,25 | [Step 8](../spec/08-citations.md) · [原句绑定](../../src/rag/generate/citations.py) · [测试](../../tests/generate/test_citations.py) | 原句仍可能属于错误主体。受控回答需再验证条件和例外 |
 | [追问与澄清](conversational-retrieval.md) | 部分落地 | 8 | [Step 9](../spec/09-graph.md) · [选轮](../../src/rag/generate/rewrite.py) · [测试](../../tests/generate/test_rewrite.py) | Step 13 已收紧选轮。共享前需证明历史归属和当前阅读权 |
 | [身份与重试](private-http-api.md) | 部分落地 | 3,4,22 | [重放快照](../../src/rag/store/uploads.py) · [Step 18](../spec/18-principal-directory.md) · [目录](../../src/rag/store/directory.py) · [绑定与重放](../../tests/api/test_document_formats.py) · [Step 10](../spec/10-api.md) · [网关](../../src/rag/api/boundary.py) · [测试](../../tests/api/test_lifecycle.py) | 已兼容一对一旧键及删除记录。混合归属继续隔离 |

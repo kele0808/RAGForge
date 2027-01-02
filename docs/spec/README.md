@@ -73,6 +73,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 32 | [32-queue-health.md](./32-queue-health.md) | 分用途入库队列观测 |
 | 33 | [33-charge-review.md](./33-charge-review.md) | 取消后的费用告警与只读核对 |
 | 34 | [34-batch-correlation.md](./34-batch-correlation.md) | 异步入库按批次核对用量 |
+| 35 | [35-rerank-score-reuse.md](./35-rerank-score-reuse.md) | 同请求精排分数复用 |
 
 ## 依赖方向
 

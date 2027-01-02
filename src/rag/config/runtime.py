@@ -61,6 +61,7 @@ class Settings(BaseSettings):
 
     rerank_model: str = "BAAI/bge-reranker-base"
     rerank_candidates: PositiveInt = 50
+    rerank_reuse_exact_scores: bool = True
     rerank_timeout_seconds: float = Field(default=2.0, gt=0, allow_inf_nan=False)
     rerank_max_concurrency: PositiveInt = 2
 

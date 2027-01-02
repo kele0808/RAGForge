@@ -8,6 +8,7 @@ from dataclasses import replace
 from threading import Lock
 from typing import TYPE_CHECKING
 
+from rag.config import settings
 from rag.domain import ChunkHit
 
 if TYPE_CHECKING:
@@ -55,7 +56,17 @@ class CrossEncoderReranker(Reranker):
                 from sentence_transformers import CrossEncoder
 
                 self._model = CrossEncoder(self._model_name)
-        return [
-            float(score)
-            for score in self._model.predict([(query, c) for c in contents])
+        # This backend scores only (query, full text). Reuse computation, never
+        # the source, metadata, or neighboring context of another passage.
+        inputs = (
+            list(dict.fromkeys(contents))
+            if settings.rerank_reuse_exact_scores
+            else contents
+        )
+        scores = [
+            float(score) for score in self._model.predict([(query, c) for c in inputs])
         ]
+        if len(inputs) == len(contents):
+            return scores
+        by_text = dict(zip(inputs, scores, strict=True))
+        return [by_text[content] for content in contents]

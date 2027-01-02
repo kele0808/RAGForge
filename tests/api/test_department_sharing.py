@@ -182,6 +182,7 @@ async def test_online_scan_diagnostics(share, documents, monkeypatch, caplog):
         assert ("scan=exact" if status == "hits" else "scan=adaptive_empty") in line
         assert "short_routes=1" in line
         assert "rerank=skipped" in line and "retrieval_ms=" in line
+        assert "distinct_passages=" in line
         for private in (
             "sensitive-phrase",
             "private policy",

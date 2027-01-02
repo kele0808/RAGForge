@@ -20,6 +20,7 @@ REQUEST = RetrieveRequest("alice", "leave", top_k=1)
 def isolated_rerank_budget(monkeypatch):
     """Use a fresh process budget independent of developer environment settings."""
     monkeypatch.setattr(settings, "rerank_candidates", 50)
+    monkeypatch.setattr(settings, "rerank_reuse_exact_scores", True)
     monkeypatch.setattr(settings, "rerank_max_concurrency", 2)
     monkeypatch.setattr(settings, "rerank_timeout_seconds", 2.0)
     monkeypatch.setattr(service_module, "_pool", None)
@@ -173,3 +174,55 @@ async def test_explicitly_disabled_reranking_preserves_rrf_and_limit():
     hits = await service(None).retrieve(REQUEST, trace=trace)
     assert [hit.chunk_id for hit in hits] == ["1"]
     assert trace.fallback_reason is None
+
+
+async def test_duplicate_body_trace_and_complete_fallback(monkeypatch):
+    from dataclasses import replace
+
+    from rag.retrieve.rerank import CrossEncoderReranker
+
+    trace = service_module.RetrievalTrace()
+    ranker = CrossEncoderReranker("unused")
+    model = Mock()
+    model.predict.return_value = [float("nan"), 1.0]
+    monkeypatch.setattr(ranker, "_model", model)
+    svc = service(ranker)
+    svc.lexical.search.return_value = [
+        FIRST,
+        replace(FIRST, chunk_id="3", page=2),
+        SECOND,
+    ]
+    request = replace(REQUEST, top_k=3)
+    hits = await svc.retrieve(request, trace=trace)
+    assert [h.chunk_id for h in hits] == ["1", "3", "2"]
+    assert trace.fused_hits == 3 and trace.distinct_passages == 2
+    assert trace.fallback_reason == "error"
+    svc.reranker = None
+    assert await svc.retrieve(request) == hits
+    await svc.retrieve(replace(request, top_k=0), trace=trace)
+    assert trace.distinct_passages == 0
+
+
+async def test_repeated_high_scores_do_not_displace_another_target(monkeypatch):
+    from dataclasses import replace
+
+    from rag.retrieve.rerank import CrossEncoderReranker
+
+    ranker = CrossEncoderReranker("unused")
+    model = Mock()
+    model.predict.side_effect = lambda pairs: [float(t == "AX-01") for _, t in pairs]
+    monkeypatch.setattr(ranker, "_model", model)
+    svc = service(ranker)
+    svc.lexical.search.return_value = [
+        replace(FIRST, content="AX-01"),
+        replace(FIRST, chunk_id="3", content="AX-01"),
+        replace(SECOND, content="AX-02"),
+    ]
+    svc.vector.search.return_value = []
+    trace = service_module.RetrievalTrace()
+    hits = await svc.retrieve(
+        RetrieveRequest("alice", "AX-01 和 AX-02", top_k=2), trace=trace
+    )
+    assert [hit.chunk_id for hit in hits] == ["1", "2"]
+    assert trace.rerank == "success"
+    assert len(model.predict.call_args.args[0]) == 2

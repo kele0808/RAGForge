@@ -46,6 +46,7 @@ class RetrievalTrace:
     vector_hits: int = 0
     short_routes: int = 0
     fused_hits: int = 0
+    distinct_passages: int = 0
 
 
 class _RerankPool:
@@ -130,6 +131,7 @@ class RetrieveService:
         self, req: RetrieveRequest, recall_k: int, trace: RetrievalTrace | None
     ) -> list[ChunkHit]:
         if trace is not None:
+            trace.distinct_passages = 0
             trace.rerank = "skipped"
             trace.lexical_hits = trace.vector_hits = trace.fused_hits = (
                 trace.short_routes
@@ -209,6 +211,7 @@ class RetrieveService:
             trace.lexical_hits = len(lex_hits)
             trace.vector_hits = len(vec_hits)
             trace.fused_hits = len(fused)
+            trace.distinct_passages = len({hit.content for hit in fused})
         if len(fused) < 2 or self.reranker is None:
             return prioritize_targets(fused, plan.targets, req.top_k)
 

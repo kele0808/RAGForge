@@ -32,6 +32,7 @@ def _diagnostics(request: Request) -> str:
         f" lexical_routes={trace.lexical_routes} vector_routes={trace.vector_routes}"
         f" short_routes={trace.short_routes} lexical_hits={trace.lexical_hits}"
         f" vector_hits={trace.vector_hits} fused_hits={trace.fused_hits}"
+        f" distinct_passages={trace.distinct_passages}"
         f" rerank={trace.rerank}"
     )
 

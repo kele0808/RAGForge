@@ -21,3 +21,9 @@ RRF 只看到名次。两个都含“医院证明”的片段可能分别规定�
 固定授权用户、语料快照、模型版本与候选，按编号、中文否定、长尾证据、多语言分组。先检查未授权候选数为零，再对比纯 RRF、本地 BGE 和故障回退的 Recall@8、MRR@8、P95、峰值内存与回退率。单列 Recall@50 以定位漏召回。相同候选下回退的 ID 和分数应与纯 RRF 一致。只在已标注业务集上确认收益且满足部署预算后推广。
 
 [服务测试](../../tests/retrieve/test_service.py)验证顺序和故障语义。假模型只做子串判断，不能证明语义质量。论文原站访问受限，Qwen 接入细节依据作者仓库，RAGFlow 对照依据上述版本源码。尚无本项目真实模型评测数据。
+
+## Step 35 重复条款的推理成本
+
+[Sentence Transformers 的 CrossEncoder](https://www.sbert.net/docs/package_reference/cross_encoder/cross_encoder.html#sentence_transformers.cross_encoder.CrossEncoder.predict) 逐对预测。我们的输入只包含问题、原文。同一批里的重复对可以共享分数。相比 [MMR](https://doi.org/10.1145/290941.291025) 通过相关性与新颖性选取不同材料，这里只减少计算，保留不同页码、权限和相邻例外。若加入标题或改用列表联合评分，此假设失效，应关闭复用。
+
+[固定打分对照](../../tests/retrieve/test_rerank.py) 中 50 个来源、5 种正文，模型输入对从 50 降到 5，排名与全部来源相同。[服务回归](../../tests/retrieve/test_service.py) 覆盖多编号和无效分数。这里只量化输入对。真实批次的填充、浮点误差和吞吐仍需在目标硬件验证。按请求比较 fused_hits 和 distinct_passages 估计机会，另看精排耗时、超时、排名变化。无精排时也统计候选，计数差不能当成实际节省量。退化时设 RERANK_REUSE_EXACT_SCORES=false 后重启。
