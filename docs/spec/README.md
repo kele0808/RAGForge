@@ -79,6 +79,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 38 | [38-full-parent-citations.md](./38-full-parent-citations.md) | 严格回答展示完整父段 |
 | 39 | [39-evidence-comparison.md](./39-evidence-comparison.md) | 完整证据与拒答比较 |
 | 40 | [40-context-budget-sweep.md](./40-context-budget-sweep.md) | 同快照多预算对照 |
+| 41 | [41-public-context-holdout.md](./41-public-context-holdout.md) | 公开段落留出复验 |
 
 ## 依赖方向
 

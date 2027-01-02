@@ -1,0 +1,88 @@
+{
+    "questions": 564,
+    "chunks": 93,
+    "top_k": 8,
+    "budget": 32768,
+    "parent_budgets": [
+        {
+            "budget": 4096,
+            "hits": 162,
+            "gained": 0,
+            "lost": 371,
+            "empty": 167,
+            "mean_bytes": 2530,
+            "p95_bytes": 4073
+        },
+        {
+            "budget": 8192,
+            "hits": 453,
+            "gained": 0,
+            "lost": 80,
+            "empty": 0,
+            "mean_bytes": 6495,
+            "p95_bytes": 8058
+        },
+        {
+            "budget": 12288,
+            "hits": 502,
+            "gained": 0,
+            "lost": 31,
+            "empty": 0,
+            "mean_bytes": 10621,
+            "p95_bytes": 12143
+        },
+        {
+            "budget": 16384,
+            "hits": 514,
+            "gained": 0,
+            "lost": 19,
+            "empty": 0,
+            "mean_bytes": 14586,
+            "p95_bytes": 16248
+        },
+        {
+            "budget": 20480,
+            "hits": 523,
+            "gained": 0,
+            "lost": 10,
+            "empty": 0,
+            "mean_bytes": 18328,
+            "p95_bytes": 20263
+        },
+        {
+            "budget": 24576,
+            "hits": 527,
+            "gained": 0,
+            "lost": 6,
+            "empty": 0,
+            "mean_bytes": 21513,
+            "p95_bytes": 24327
+        },
+        {
+            "budget": 28672,
+            "hits": 531,
+            "gained": 0,
+            "lost": 2,
+            "empty": 0,
+            "mean_bytes": 23614,
+            "p95_bytes": 28059
+        }
+    ],
+    "parent_p95_bytes": 31415,
+    "parent_empty": 0,
+    "context_repack_targets": true,
+    "semantic_enabled": false,
+    "semantic_docs": 0,
+    "semantic_min_chars": 200,
+    "semantic_distance": 0.35,
+    "rerank_candidates": 50,
+    "han_bigram_enabled": false,
+    "child_hits": 527,
+    "parent_hits": 533,
+    "gained": 8,
+    "lost": 2,
+    "child_mean_bytes": 10190,
+    "parent_mean_bytes": 24672,
+    "source_sha256": "691d0b3359bc6b8faa8de931dfdfe21d50a65861ae348e32a0d1a0190b0c8835",
+    "partition": "xquad-zh-unused-unique-v1"
+}
