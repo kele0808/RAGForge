@@ -1,6 +1,6 @@
 # 研究落地与实施顺序
 
-[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 39 完整证据与拒答](../spec/39-evidence-comparison.md)
+[33 个业务问题与方案取舍](../architecture-decisions/README.md#按题号查阅) · [工程规格](../spec/README.md) · [当前交付 Step 40 上下文预算](../spec/40-context-budget-sweep.md)
 
 题号对应业务问题，覆盖表示已评估，不能说明功能全部可用。状态只描述证据列中的交付范围。每次改动先找相关行，复核研究结论、适用条件、对照实现和未解决风险。评审时同步更新代码、测试、限制与下一步。模型、授权、数据分布或费用变化也触发重评。
 
@@ -21,7 +21,7 @@
 | [身份与重试](private-http-api.md) | 部分落地 | 3,4,22 | [重放快照](../../src/rag/store/uploads.py) · [Step 18](../spec/18-principal-directory.md) · [目录](../../src/rag/store/directory.py) · [绑定与重放](../../tests/api/test_document_formats.py) · [Step 10](../spec/10-api.md) · [网关](../../src/rag/api/boundary.py) · [测试](../../tests/api/test_lifecycle.py) | 已兼容一对一旧键及删除记录。混合归属继续隔离 |
 | [文档解析](document-parsing.md) | 部分落地 | 1,32 | [Step 11](../spec/11-parsers.md) · [文字提取](../../src/rag/ingest/formats.py) · [测试](../../tests/api/test_document_formats.py) | 正文混在图片且只有页码可提取时仍可能漏页，正式发布前核对原件 |
 | [检索评测](retrieval-evaluation.md) | 部分落地 | 11,13 | [Step 12](../spec/12-eval.md) · [排名指标](../../src/rag/eval/metrics.py) · [测试](../../tests/eval/test_metrics.py) | 换模型或切分时重映射证据。补充拒答与澄清的独立人工标注 |
-| [证据管线](evidence-pipeline.md) | 部分落地 | 8,18,19,28 | [选组实现](../../src/rag/generate/context.py) · [穷举对照](../../tests/generate/test_identifier_coverage.py) · [Step 13](../spec/13-evidence-pipeline.md) · [父子切分](../../src/rag/ingest/hierarchy.py) · [测试](../../tests/ingest/test_hierarchy.py) | 语义边界可选。FAQ 与长文混排、近重复挤占时按文种比较覆盖与成本 |
+| [证据管线](evidence-pipeline.md) | 部分落地 | 8,18,19,28 | [多预算对照](../../src/rag/eval/context_coverage.py) · [同快照验证](../../tests/eval/test_context_coverage.py) · [选组实现](../../src/rag/generate/context.py) · [穷举对照](../../tests/generate/test_identifier_coverage.py) · [Step 13](../spec/13-evidence-pipeline.md) · [父子切分](../../src/rag/ingest/hierarchy.py) · [测试](../../tests/ingest/test_hierarchy.py) | 语义边界可选。FAQ 与长文混排、近重复挤占时按文种比较覆盖与成本 |
 | [查询分路](query-planning.md) | 部分落地 | 7,8,26,29 | [Step 14](../spec/14-query-planning.md) · [原问与编号](../../src/rag/retrieve/planning.py) · [测试](../../tests/retrieve/test_query_plan.py) | 未启用 HyDE。私有术语优先核验词表，跨语言扩展前验证主体和否定不漂移 |
 | [中文双字](chinese-retrieval.md) | 按需启用 | 5,7,16,29 | [Step 15](../spec/15-chinese-retrieval.md) · [词法召回](../../src/rag/retrieve/lexical.py) · [测试](../../tests/retrieve/test_chinese.py) | 拆分追问有退化，保留默认关闭。生产语料验证延迟和写放大后再评审 |
 | [制度时效](temporal-knowledge.md) | 部分落地 | 2,3,12 | [签发](../../alembic/versions/0017_policy_schedules.py) · [查证](../../src/rag/retrieve/policy.py) · [回放与失权](../../tests/api/policies/test_policy_evidence.py) | 补齐可信业务范围映射、例外完整性复核和灾备恢复演练 |

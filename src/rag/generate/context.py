@@ -27,6 +27,7 @@ def pack_context(
     *,
     strict: bool = True,
     reference: str = "",
+    max_bytes: int | None = None,
 ) -> PackedContext | None:
     """At most eight groups for /chat. Never truncate an exception to save space."""
 
@@ -36,7 +37,9 @@ def pack_context(
         size = sum(len(str(m["content"]).encode("utf-8")) for m in messages)
         return PackedContext(index.chunks, index, messages, size)
 
-    limit = settings.context_max_bytes
+    limit = settings.context_max_bytes if max_bytes is None else max_bytes
+    if type(limit) is not int or limit < 1:
+        raise ValueError("Invalid context budget")
     packed = None
     retained: tuple[tuple[ChunkHit, ...], ...] = ()
     for group in groups:

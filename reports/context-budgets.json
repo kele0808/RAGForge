@@ -1,0 +1,88 @@
+{
+    "questions": 24,
+    "chunks": 92,
+    "top_k": 8,
+    "budget": 32768,
+    "parent_budgets": [
+        {
+            "budget": 4096,
+            "hits": 3,
+            "gained": 0,
+            "lost": 20,
+            "empty": 8,
+            "mean_bytes": 2476,
+            "p95_bytes": 3972
+        },
+        {
+            "budget": 8192,
+            "hits": 21,
+            "gained": 0,
+            "lost": 2,
+            "empty": 0,
+            "mean_bytes": 6442,
+            "p95_bytes": 8033
+        },
+        {
+            "budget": 12288,
+            "hits": 20,
+            "gained": 0,
+            "lost": 3,
+            "empty": 0,
+            "mean_bytes": 10166,
+            "p95_bytes": 11831
+        },
+        {
+            "budget": 16384,
+            "hits": 23,
+            "gained": 0,
+            "lost": 0,
+            "empty": 0,
+            "mean_bytes": 14533,
+            "p95_bytes": 16154
+        },
+        {
+            "budget": 20480,
+            "hits": 23,
+            "gained": 0,
+            "lost": 0,
+            "empty": 0,
+            "mean_bytes": 18409,
+            "p95_bytes": 20359
+        },
+        {
+            "budget": 24576,
+            "hits": 23,
+            "gained": 0,
+            "lost": 0,
+            "empty": 0,
+            "mean_bytes": 21536,
+            "p95_bytes": 24105
+        },
+        {
+            "budget": 28672,
+            "hits": 23,
+            "gained": 0,
+            "lost": 0,
+            "empty": 0,
+            "mean_bytes": 23606,
+            "p95_bytes": 28363
+        }
+    ],
+    "parent_p95_bytes": 30528,
+    "parent_empty": 0,
+    "context_repack_targets": true,
+    "semantic_enabled": false,
+    "semantic_docs": 0,
+    "semantic_min_chars": 200,
+    "semantic_distance": 0.35,
+    "rerank_candidates": 50,
+    "han_bigram_enabled": false,
+    "child_hits": 22,
+    "parent_hits": 23,
+    "gained": 1,
+    "lost": 0,
+    "child_mean_bytes": 10245,
+    "parent_mean_bytes": 24649,
+    "dataset_sha256": "d465168bd71a39ed628441950ad479903755308e282f650c09c83dc9d3199c6d",
+    "spans_sha256": "26d09edfbb35f59ab26ca47098b46362d0fcf70e9e1bdbdf26ffc6c9d99231d1"
+}

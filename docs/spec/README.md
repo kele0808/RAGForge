@@ -78,6 +78,7 @@ Markdown → 切块 → embedding → 写入 PG → 向量 TopK → LLM 生成
 | 37 | [37-chat-evidence-diagnostics.md](./37-chat-evidence-diagnostics.md) | 聊天证据诊断 |
 | 38 | [38-full-parent-citations.md](./38-full-parent-citations.md) | 严格回答展示完整父段 |
 | 39 | [39-evidence-comparison.md](./39-evidence-comparison.md) | 完整证据与拒答比较 |
+| 40 | [40-context-budget-sweep.md](./40-context-budget-sweep.md) | 同快照多预算对照 |
 
 ## 依赖方向
 

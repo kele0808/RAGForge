@@ -1,5 +1,6 @@
 """Measure answer-span coverage without calling an external provider."""
 
+import argparse
 import asyncio
 import json
 from hashlib import sha256
@@ -15,6 +16,15 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 async def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--budgets",
+        nargs="+",
+        type=int,
+        default=(),
+        help="Additional parent budgets in bytes",
+    )
+    args = parser.parse_args()
     data = load_dataset(FIXTURES / "eval.jsonl", FIXTURES / "eval-corpus.jsonl")
     raw = (FIXTURES / "eval-spans.jsonl").read_bytes()
     labels = raw.decode("utf-8").splitlines()
@@ -41,7 +51,7 @@ async def main() -> None:
     engine = create_async_engine(settings.database_url, hide_parameters=True)
     try:
         async with AsyncSession(engine) as session:
-            result = await benchmark(session, docs, cases)
+            result = await benchmark(session, docs, cases, budgets=tuple(args.budgets))
             result.update(
                 dataset_sha256=data.digest, spans_sha256=sha256(raw).hexdigest()
             )
